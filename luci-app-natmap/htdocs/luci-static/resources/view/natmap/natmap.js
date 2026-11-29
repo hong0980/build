@@ -104,82 +104,84 @@ function parseList(text) {
 }
 
 const StunListValue = form.ListValue.extend({
-	downloadUrl: '', listPath: '',
 	renderWidget(section_id, option_index, cfgvalue) {
+		const downloadUrl = this.downloadUrl, listPath = this.listPath;
+		const node = this.super('renderWidget', arguments);
+		const selectEl = node.querySelector('select');
+		const customInput = E('input', {
+			'class': 'cbi-input-text', 'placeholder': _('Custom server')
+		});
+
 		if (cfgvalue != null && cfgvalue !== '' &&
 			(this.keylist || []).indexOf(cfgvalue) < 0) {
 			this.value(cfgvalue, cfgvalue);
 		}
 
-		const node = this.super('renderWidget', arguments);
-		const customInput = E('input', {
-			'class': 'cbi-input-text',
-			'placeholder': _('Custom server')
-		});
+		const hasOption = (val) => {
+			if ((this.keylist || []).indexOf(val) >= 0) return true;
+			if (!selectEl) return false;
+			return Array.from(selectEl.options).some((opt) => opt.value === val);
+		};
+
+		const appendOption = (val, selectNow) => {
+			if (!hasOption(val)) {
+				this.value(val, val);
+				if (selectEl) selectEl.appendChild(E('option', { 'value': val }, val));
+			}
+			if (selectNow && selectEl) {
+				selectEl.value = val;
+				selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+		};
+
 		const addCustomBtn = E('button', {
 			'class': 'btn cbi-button-add',
 			'click': ui.createHandlerFn(this, function () {
 				const val = (customInput.value || '').trim();
 				if (!val) return;
-
-				if ((this.keylist || []).indexOf(val) < 0) this.value(val, val);
-
-				const selectEl = node.querySelector('select');
-				if (selectEl) {
-					let opt = Array.from(selectEl.options).find(item => item.value === val);
-					if (!opt) {
-						opt = E('option', { 'value': val }, val);
-						selectEl.appendChild(opt);
-					}
-					selectEl.value = val;
-					selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-				}
+				appendOption(val, true);
 				customInput.value = '';
 			})
 		}, _('Add'));
-
-		const downloadBtn = E('button', {
-			'class': 'btn cbi-button-action',
-			'click': ui.createHandlerFn(this, async function () {
-				if (!this.downloadUrl || !this.listPath) return;
-
-				try {
-					const text = await fs.exec_direct('/bin/sh', [ '-c',
-						"curl -fsSL --connect-timeout 10 --retry 3 --retry-delay 1 '%s' 2>/dev/null || wget -qO- --timeout=10 --tries=3 '%s' 2>/dev/null".format(this.downloadUrl, this.downloadUrl)
-					]);
-					if (!text || !text.trim()) throw new Error(_('empty response'));
-					await fs.write(this.listPath, text);
-
-					const selectEl = node.querySelector('select');
-					let added = 1;
-					parseList(text).forEach((line) => {
-						if ((this.keylist || []).indexOf(line) < 0) {
-							this.value(line, line);
-							if (selectEl) selectEl.appendChild(E('option', { 'value': line }, line));
-							added++;
-						}
-					});
-
-					ui.addTimeLimitedNotification(null, E('p', _('Downloaded %d servers to %s').format(added, this.listPath)), 2000, 'info');
-				} catch (e) {
-					ui.addNotification(null, E('p', _('Download failed: %s').format(e.message)), 'error');
-				}
-			})
-		}, _('Download Server List'));
-
-		node.classList.add('control-group');
-		node.appendChild(downloadBtn);
 
 		const extraBar = E('div', {
 			'style': 'display: flex; gap: 6px; margin-top: 6px;'
 		}, [ customInput, addCustomBtn ]);
 
-		requestAnimationFrame(() => {
-			if (node.parentNode && extraBar.parentNode !== node.parentNode) {
-				node.insertAdjacentElement('afterend', extraBar);
-			}
-		});
+		const downloadBtn = E('button', {
+			'class': 'btn cbi-button-action',
+			'click': ui.createHandlerFn(this, function () {
+				if (!downloadUrl || !listPath) return;
 
+				const cmd = "out=$(curl -fsSL --connect-timeout 10 --retry 3 --retry-delay 1 \"$1\" 2>&1) && printf '%%s' \"$out\" || { echo \"$out\"; exit 1; }"
+					.format();
+				return fs.exec_direct('/bin/sh', [ '-c', cmd, 'sh', downloadUrl ]).then((text) => {
+					if (!text || !text.trim()) throw new Error(_('empty response'));
+					return fs.write(listPath, text).then(() => text);
+				}).then((text) => {
+					let added = 0;
+					parseList(text).forEach((line) => {
+						if (line && !hasOption(line)) {
+							added++;
+							appendOption(line, false);
+						}
+					});
+					const msg = added > 0
+						? _('Updated server list, added %d servers').format(added)
+						: _('Server list is up to date');
+					ui.addTimeLimitedNotification(null, E('p', msg), 2000, 'info');
+				}).catch((e) => {
+					ui.addTimeLimitedNotification(null, E('p', _('Download failed: %s').format(e.message)), 5000, 'error');
+				});
+			})
+		}, _('Download Server List'));
+
+		node.classList.add('control-group');
+		node.appendChild(downloadBtn);
+		requestAnimationFrame(() => {
+			if (node.parentNode && extraBar.parentNode !== node.parentNode)
+				node.insertAdjacentElement('afterend', extraBar);
+		});
 		return node;
 	}
 });

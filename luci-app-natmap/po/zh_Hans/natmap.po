@@ -91,32 +91,32 @@ msgid "Default"
 msgstr "默认"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default HTTP keep-alive server"
-msgstr "默认 HTTP 保活服务器"
+msgid "Global HTTP keep-alive server"
+msgstr "全局 HTTP 保活服务器"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default TCP STUN server"
-msgstr "默认 TCP STUN 服务器"
+msgid "Global TCP STUN server"
+msgstr "全局 TCP STUN 服务器"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default TCP keep-alive interval (seconds)"
-msgstr "默认 TCP 保活间隔（秒）"
+msgid "Global TCP keep-alive interval (seconds)"
+msgstr "全局 TCP 保活间隔（秒）"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default UDP STUN check cycle (once every n intervals)"
-msgstr "默认 UDP STUN 检查周期（每 n 个间隔一次）"
+msgid "Global UDP STUN check cycle (once every n intervals)"
+msgstr "全局 UDP STUN 检查周期（每 n 个间隔一次）"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default UDP STUN server"
-msgstr "默认 UDP STUN 服务器"
+msgid "Global UDP STUN server"
+msgstr "全局 UDP STUN 服务器"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default UDP keep-alive interval (seconds)"
-msgstr "默认 UDP 保活间隔（秒）"
+msgid "Global UDP keep-alive interval (seconds)"
+msgstr "全局 UDP 保活间隔（秒）"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Default fwmark value"
-msgstr "默认 Fwmark 值"
+msgid "Global fwmark value"
+msgstr "全局 Fwmark 值"
 
 #: htdocs/luci-static/resources/view/natmap.js
 msgid "Delay in seconds before starting the service."
@@ -131,8 +131,11 @@ msgid "Download failed: %s"
 msgstr "下载失败：%s"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "Downloaded %d servers to %s"
-msgstr "已下载 %d 个服务器列表至 %s"
+msgid "Updated server list, added %d servers"
+msgstr "已更新服务器列表，新增 %d 个服务器"
+
+msgid "Server list is up to date"
+msgstr "服务器列表已是最新"
 
 #: htdocs/luci-static/resources/view/natmap.js
 msgid "EnDDNS"
