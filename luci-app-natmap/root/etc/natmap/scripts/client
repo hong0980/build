@@ -7,7 +7,7 @@
 
 . /etc/natmap/scripts/common.sh
 
-refresh_vuze() {
+refresh_vu() {
 	local url="${scheme:-http}://${host}:${web_port}/xmlrpc"
 	local xml res
 
@@ -179,11 +179,11 @@ refresh_tr() {
 
 start() {
 	case "$CLIENT" in
-		Deluge)            refresh_de ;;
-		qBittorrent)       refresh_qb ;;
-		Transmission)      refresh_tr ;;
-		rTorrent)          refresh_rt ;;
-		Vuze|Azureus)      refresh_vuze ;;
+		Deluge)       refresh_de ;;
+		qBittorrent)  refresh_qb ;;
+		Transmission) refresh_tr ;;
+		rTorrent)     refresh_rt ;;
+		Vuze|Azureus) refresh_vu ;;
 		*)
 			log "Unsupported client: '${CLIENT}'"
 			return 1

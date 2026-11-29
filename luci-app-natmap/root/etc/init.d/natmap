@@ -81,13 +81,13 @@ define_global() {
 	local error=0
 	local v ucivv="enable def_tcp_stun def_udp_stun def_http_server def_fwmark_value def_tcp_interval def_udp_interval def_udp_stun_cycle"
 	for v in $ucivv; do
-		if [ -z "$(config_get "$1" "$v")" -a "$v" != "def_fwmark_value" ]; then
+		if [ -z "$(config_get "$1" "$v")" ]; then
+			[ "$v" != "def_fwmark_value" ] || continue
 			err_msg__empty "$1" "$v"
 			let error++
 		fi
 		eval "GLOBAL_$v=\$$v"
 	done
-
 	[ "$error" -gt 0 ] && return 1 || return 0
 }
 
@@ -181,14 +181,15 @@ fwmark_match() {
 }
 
 natmap_instance() {
-	procd_open_instance "$1"
+	local sid="$1"
+	procd_open_instance "$sid"
 	procd_set_param command /bin/sh -c '
 		log="'"$LOG_FILE"'"; mkdir -p "$(dirname "$log")";
 		fifo="/tmp/natmap_$$.fifo"; rm -f "$fifo"; mkfifo "$fifo" || exit 1
 		(
 			cnt=0
 			while IFS= read -r line || [ -n "$line" ]; do
-				printf "[%s]%-14s %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" '"[${comment:0:12}]"' "$line" >> "$log"
+				printf "[%s][%-12s] %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" '"${comment:0:12}"' "$line" >> "$log"
 				cnt=$((cnt + 1))
 				if [ "$cnt" -ge 200 ]; then
 					cnt=0
@@ -212,7 +213,9 @@ natmap_instance() {
 	[ "$family" = "ipv6" ] && procd_append_param command -6
 	[ "$udp_mode" = 1 ]    && procd_append_param command -u
 
+	procd_set_param respawn 300 5 5
 	procd_set_param netdev "br-lan"
+	procd_set_param env "SECTIONID=$sid" "COMMENT=$comment"
 	if [ -n "$bind_ifname" ]; then
 		procd_append_param command -i "$bind_ifname"
 		procd_append_param netdev "$bind_ifname"
@@ -223,12 +226,11 @@ natmap_instance() {
 	fi
 
 	if [ "$forward" = 1 -a "$forward_mode" = "via" -a -n "$forward_target" ]; then
-		procd_append_param command -t "$forward_target" -p "$forward_port" \
-			${forward_congestion:+-C "$forward_congestion"} \
-			${forward_timeout:+-T "$forward_timeout"}
+		procd_append_param command \
+			-t "$forward_target" -p "$forward_port" \
+			${forward_timeout:+-T "$forward_timeout"} \
+			${forward_congestion:+-C "$forward_congestion"}
 	fi
-
-	procd_set_param env "SECTIONID=$1" "COMMENT=$comment"
 
 	if [ "$forward" = 1 ]; then
 		[ "$forward_port" = 0 -a "$forward_mode" = "dnat" ] && procd_append_param env "RWFW=1"
@@ -280,15 +282,13 @@ natmap_instance() {
 	[ -n "$custom_script" ] && procd_append_param env "CUSTOM_SCRIPT=$custom_script"
 	procd_append_param command -e /etc/natmap/scripts/update.sh
 
-	procd_set_param respawn 300 5 5
-
 	procd_open_data
 	json_add_array firewall
 	if [ "$forward" = 1 -a "$forward_mode" = "dnat" ]; then
 		json_add_object ''
 		json_add_string type redirect
 		json_add_string target DNAT
-		json_add_string name "$1"
+		json_add_string name "$sid"
 		json_add_string family "$family"
 		json_add_string proto "$proto"
 		json_add_string src "$($FW -q device "$bind_ifname")"
@@ -306,7 +306,7 @@ natmap_instance() {
 		json_add_object ''
 		json_add_string type rule
 		json_add_string target ACCEPT
-		json_add_string name "$1"
+		json_add_string name "$sid"
 		json_add_string family "$family"
 		json_add_string proto "$proto"
 		json_add_string direction in

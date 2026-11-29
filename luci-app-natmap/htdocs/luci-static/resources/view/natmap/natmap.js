@@ -35,6 +35,13 @@ const callGetCongestions = rpc.declare({
 	expect: { '': {} }
 });
 
+const callDownloadStunList = rpc.declare({
+	object: 'luci.natmap',
+	method: 'download_stun_list',
+	params: [ 'url' ],
+	expect: { '': {} }
+});
+
 function getStatus() {
 	const status = {};
 	return L.resolveDefault(callServiceList(conf), {})
@@ -105,17 +112,16 @@ function parseList(text) {
 
 const StunListValue = form.ListValue.extend({
 	renderWidget(section_id, option_index, cfgvalue) {
+		if (cfgvalue != null && cfgvalue !== '' &&
+			(this.keylist || []).indexOf(cfgvalue) < 0) {
+			this.value(cfgvalue, cfgvalue);
+		}
 		const downloadUrl = this.downloadUrl, listPath = this.listPath;
 		const node = this.super('renderWidget', arguments);
 		const selectEl = node.querySelector('select');
 		const customInput = E('input', {
 			'class': 'cbi-input-text', 'placeholder': _('Custom server')
 		});
-
-		if (cfgvalue != null && cfgvalue !== '' &&
-			(this.keylist || []).indexOf(cfgvalue) < 0) {
-			this.value(cfgvalue, cfgvalue);
-		}
 
 		const hasOption = (val) => {
 			if ((this.keylist || []).indexOf(val) >= 0) return true;
@@ -151,14 +157,11 @@ const StunListValue = form.ListValue.extend({
 		const downloadBtn = E('button', {
 			'class': 'btn cbi-button-action',
 			'click': ui.createHandlerFn(this, function () {
-				if (!downloadUrl || !listPath) return;
+				return callDownloadStunList(downloadUrl).then((res) => {
+					if (!res || !res.ok)
+						throw new Error((res && res.error) || _('Download failed'));
 
-				const cmd = "out=$(curl -fsSL --connect-timeout 10 --retry 3 --retry-delay 1 \"$1\" 2>&1) && printf '%%s' \"$out\" || { echo \"$out\"; exit 1; }"
-					.format();
-				return fs.exec_direct('/bin/sh', [ '-c', cmd, 'sh', downloadUrl ]).then((text) => {
-					if (!text || !text.trim()) throw new Error(_('empty response'));
-					return fs.write(listPath, text).then(() => text);
-				}).then((text) => {
+					const text = res.content || '';
 					let added = 0;
 					parseList(text).forEach((line) => {
 						if (line && !hasOption(line)) {
@@ -170,6 +173,7 @@ const StunListValue = form.ListValue.extend({
 						? _('Updated server list, added %d servers').format(added)
 						: _('Server list is up to date');
 					ui.addTimeLimitedNotification(null, E('p', msg), 2000, 'info');
+					if (added > 0) fs.write(listPath, text).catch(() => {});
 				}).catch((e) => {
 					ui.addTimeLimitedNotification(null, E('p', _('Download failed: %s').format(e.message)), 5000, 'error');
 				});
@@ -230,7 +234,7 @@ return view.extend({
 			_('Delay in seconds before starting the service.'));
 		o.datatype = 'uinteger';
 
-		o = s.option(StunListValue, 'def_tcp_stun', _('Default TCP STUN server'),
+		o = s.option(StunListValue, 'def_tcp_stun', _('Global TCP STUN server'),
 			_('Available server <a href="%s" target="_blank">references</a>')
 				.format('https://github.com/muink/rfc5780-stun-server/blob/master/valid_hosts_rfc5780_tcp.txt'));
 		o.rmempty = false;
@@ -238,7 +242,7 @@ return view.extend({
 		o.listPath = tcp_list_file;
 		parseList(tcp_list).forEach((srv) => srv && o.value(srv));
 
-		o = s.option(StunListValue, 'def_udp_stun', _('Default UDP STUN server'),
+		o = s.option(StunListValue, 'def_udp_stun', _('Global UDP STUN server'),
 			_('Available server <a href="%s" target="_blank">references</a>')
 				.format('https://github.com/muink/rfc5780-stun-server/blob/master/valid_hosts_rfc5780.txt'));
 		o.rmempty = false;
@@ -246,26 +250,26 @@ return view.extend({
 		o.listPath = udp_list_file;
 		parseList(udp_list).forEach((srv) => srv && o.value(srv));
 
-		o = s.option(form.Value, 'def_http_server', _('Default HTTP keep-alive server'));
+		o = s.option(form.Value, 'def_http_server', _('Global HTTP keep-alive server'));
 		o.datatype = 'or(hostname, hostport)';
 		o.value('qq.com');
 		o.value('163.com');
 		o.value('baidu.com');
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'def_fwmark_value', _('Default fwmark value'));
+		o = s.option(form.Value, 'def_fwmark_value', _('Global fwmark value'));
 
-		o = s.option(form.Value, 'def_tcp_interval', _('Default TCP keep-alive interval (seconds)'));
+		o = s.option(form.Value, 'def_tcp_interval', _('Global TCP keep-alive interval (seconds)'));
 		o.datatype = "and(uinteger, min(1))";
 		o.default = 30;
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'def_udp_interval', _('Default UDP keep-alive interval (seconds)'));
+		o = s.option(form.Value, 'def_udp_interval', _('Global UDP keep-alive interval (seconds)'));
 		o.datatype = "and(uinteger, min(1))";
 		o.default = 15;
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'def_udp_stun_cycle', _('Default UDP STUN check cycle (once every n intervals)'));
+		o = s.option(form.Value, 'def_udp_stun_cycle', _('Global UDP STUN check cycle (once every n intervals)'));
 		o.datatype = 'uinteger';
 		o.default = 5;
 		o.rmempty = false;

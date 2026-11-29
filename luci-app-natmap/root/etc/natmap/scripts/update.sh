@@ -55,7 +55,7 @@ if [ -n "$CLIENT" ]; then
 	json_init
 	json_load "$REFRESH_PARAM"
 	json_add_int port "$port"
-	/etc/natmap/client "$(json_dump)"
+	/etc/natmap/scripts/client "$(json_dump)"
 fi
 
 if [ -n "$NOTIFY" ]; then
