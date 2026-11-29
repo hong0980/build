@@ -188,7 +188,7 @@ natmap_instance() {
 		(
 			cnt=0
 			while IFS= read -r line || [ -n "$line" ]; do
-				printf "[%s][%-12s] %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" "'"${comment:0:12}"'" "$line" >> "$log"
+				printf "[%s]%-14s %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" '"[${comment:0:12}]"' "$line" >> "$log"
 				cnt=$((cnt + 1))
 				if [ "$cnt" -ge 200 ]; then
 					cnt=0
