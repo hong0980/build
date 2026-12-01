@@ -111,82 +111,69 @@ function parseList(text) {
 }
 
 const StunListValue = form.ListValue.extend({
-	renderWidget(section_id, option_index, cfgvalue) {
-		if (cfgvalue != null && cfgvalue !== '' &&
-			(this.keylist || []).indexOf(cfgvalue) < 0) {
+	renderWidget: function(section_id, option_index, cfgvalue) {
+		this.keylist = this.keylist || [];
+		if (cfgvalue != null && cfgvalue !== '' && !this.keylist.includes(cfgvalue))
 			this.value(cfgvalue, cfgvalue);
-		}
-		const downloadUrl = this.downloadUrl, listPath = this.listPath;
+
 		const node = this.super('renderWidget', arguments);
 		const selectEl = node.querySelector('select');
-		const customInput = E('input', {
-			'class': 'cbi-input-text', 'placeholder': _('Custom server')
-		});
-
-		const hasOption = (val) => {
-			if ((this.keylist || []).indexOf(val) >= 0) return true;
-			if (!selectEl) return false;
-			return Array.from(selectEl.options).some((opt) => opt.value === val);
-		};
-
-		const appendOption = (val, selectNow) => {
-			if (!hasOption(val)) {
-				this.value(val, val);
-				if (selectEl) selectEl.appendChild(E('option', { 'value': val }, val));
-			}
-			if (selectNow && selectEl) {
-				selectEl.value = val;
-				selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-			}
-		};
-
-		const addCustomBtn = E('button', {
+		const customInput = E('input', { 'class': 'cbi-input-text', 'placeholder': _('Custom server') });
+		const addBtn = E('button', {
 			'class': 'btn cbi-button-add',
-			'click': ui.createHandlerFn(this, function () {
-				const val = (customInput.value || '').trim();
-				if (!val) return;
-				appendOption(val, true);
+			'click': ui.createHandlerFn(this, function() {
+				this._appendOption(selectEl, (customInput.value || '').trim(), true);
 				customInput.value = '';
 			})
 		}, _('Add'));
-
 		const extraBar = E('div', {
 			'style': 'display: flex; gap: 6px; margin-top: 6px;'
-		}, [ customInput, addCustomBtn ]);
-
-		const downloadBtn = E('button', {
+		}, [ customInput, addBtn ]);
+		const dlBtn = E('button', {
 			'class': 'btn cbi-button-action',
-			'click': ui.createHandlerFn(this, function () {
-				return callDownloadStunList(downloadUrl).then((res) => {
+			'click': ui.createHandlerFn(this, function() {
+				return callDownloadStunList(this.downloadUrl).then((res) => {
 					if (!res || !res.ok)
 						throw new Error((res && res.error) || _('Download failed'));
 
-					const text = res.content || '';
 					let added = 0;
-					parseList(text).forEach((line) => {
-						if (line && !hasOption(line)) {
+					parseList(res.content).forEach((line) => {
+						if (line && !this.keylist.includes(line)) {
 							added++;
-							appendOption(line, false);
+							this._appendOption(selectEl, line, false);
 						}
 					});
-					const msg = added > 0
+
+					ui.addTimeLimitedNotification(null, E('p', added > 0
 						? _('Updated server list, added %d servers').format(added)
-						: _('Server list is up to date');
-					ui.addTimeLimitedNotification(null, E('p', msg), 2000, 'info');
-					if (added > 0) fs.write(listPath, text).catch(() => {});
-				}).catch((e) => {
-					ui.addTimeLimitedNotification(null, E('p', _('Download failed: %s').format(e.message)), 5000, 'error');
-				});
+						: _('Server list is up to date')), 2000, 'info');
+
+					if (added > 0) fs.write(this.listPath, res.content).catch(() => {});
+				}).catch((e) =>
+					ui.addTimeLimitedNotification(null, E('p', _('Download failed: %s').format(e.message)), 5000, 'error')
+				);
 			})
 		}, _('Download Server List'));
 
 		node.classList.add('control-group');
-		node.appendChild(downloadBtn);
+		node.appendChild(dlBtn);
 		requestAnimationFrame(() => {
 			if (node.parentNode && extraBar.parentNode !== node.parentNode)
 				node.insertAdjacentElement('afterend', extraBar);
 		});
 		return node;
+	},
+
+	_appendOption: function(selectEl, val, selectNow) {
+		if (!val) return;
+		if (!this.keylist.includes(val)) {
+			this.value(val, val);
+			if (selectEl) selectEl.appendChild(E('option', { 'value': val }, val));
+		}
+		if (selectNow && selectEl) {
+			selectEl.value = val;
+			selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+		}
 	}
 });
 
@@ -631,6 +618,8 @@ return view.extend({
 		o.depends('refresh', '1');
 		o.value('qBittorrent', 'qBittorrent');
 		o.value('Transmission', 'Transmission');
+		o.value('rTorrent', 'rTorrent');
+		o.value('µTorrent', 'µTorrent');
 		o.value('Deluge', 'Deluge');
 		o.onchange = function (ev, section_id, value) {
 			const lEl = this.section.getUIElement(section_id, 'comment');
@@ -654,17 +643,13 @@ return view.extend({
 		o.depends('refresh', '1');
 		o.modalonly = true;
 
-		o = s.taboption('forward', form.Value, 'clt_username', _('Username'));
+		o = s.taboption('forward', form.Value, 'clt_username', _('Username'), _('If not set, leave it blank'));
 		o.retain = true;
-		o.rmempty = false;
-		o.depends({ 'refresh': '1', 'clt_type': /Tr|qB/ });
 		o.modalonly = true;
 
-		o = s.taboption('forward', form.Value, 'clt_password', _('Password'));
-		// o.password = true;
+		o = s.taboption('forward', form.Value, 'clt_password', _('Password'), _('If not set, leave it blank'));
 		o.depends('refresh', '1');
 		o.modalonly = true;
-		o.rmempty = false;
 
 		o = s.option(form.DummyValue, '_external_ip', _('External IP'));
 		o.modalonly = false;
@@ -910,7 +895,7 @@ return view.extend({
 		o.depends({ ddns_https: /.+/, ddns_enable: '1' });
 
 		o = s.taboption('custom', form.FileUpload, 'custom_script', _('Custom Script'));
-		o.root_directory = '/etc/natmap/client';
+		o.root_directory = '/etc/natmap/custom_script';
 		o.enable_remove  = false;
 		o.enable_upload  = true;
 		o.modalonly = true;

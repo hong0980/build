@@ -31,24 +31,60 @@ refresh_vu() {
 }
 
 refresh_rt() {
-	local url="${scheme:-http}://${host}:${web_port}/RPC2"
-	local xml res
-
-	xml='<?xml version="1.0"?><methodCall><methodName>network.port_range.set</methodName><params><param><value><string>'"${port}-${port}"'</string></value></param></params></methodCall>'
-
-	res="$(http_call -X POST \
-		-H "Content-Type: text/xml" \
+	local origin="${scheme:-http}://${host}:${web_port}"
+	local res; res="$(http_call -X POST \
 		${username:+-u "${username}:${password}"} \
-		-d "$xml" \
-		--url "$url")"
+		--data-urlencode "mode=setsettings" \
+		--data-urlencode "s=sport_range" \
+		--data-urlencode "v=${port}-${port}" \
+		--url "${origin}/plugins/httprpc/action.php")"
 
 	case "$res" in
-		*"<fault>"*|"")
+		\[\"0\"\])
+			log "rTorrent set port ${port} ok"
+			;;
+		*)
 			log "rTorrent set port ${port} failed: $res"
 			return 1
 			;;
+	esac
+}
+
+refresh_ut() {
+	local base="${scheme:-http}://${host}:${web_port}"
+	local referer="${base}/gui/web/index.html"
+	local headers guid token res
+
+	headers="$(http_call -D - \
+		${username:+-u "${username}:${password}"} \
+		-H "Referer: ${referer}" \
+		--url "${base}/gui/token.html")"
+
+	guid="$(printf '%s\n' "$headers" \
+		| sed -n 's/^[Ss]et-[Cc]ookie:.*[;[:space:]]GUID=\([^;[:space:]]*\).*/\1/p' \
+		| head -n 1 | tr -d '\r')"
+
+	token="$(printf '%s\n' "$headers" \
+		| sed -n "s/.*id='token'[^>]*>\([^<]*\)<.*/\1/p" \
+		| head -n 1 | tr -d '\r')"
+
+	if [ -z "$guid" -o -z "$token" ]; then
+		log "uTorrent get token/guid failed (guid='${guid}' token='${token}')"
+		return 1
+	fi
+
+	res="$(http_call -b "GUID=${guid}; sessions=%7B%7D" \
+		${username:+-u "${username}:${password}"} \
+		-H "Referer: ${referer}" \
+		--url "${base}/gui/?token=${token}&action=setsetting&s=bind_port&v=${port}")"
+
+	case "$res" in
+		*"invalid request"*|"")
+			log "uTorrent set port ${port} failed: $res"
+			return 1
+			;;
 		*)
-			log "rTorrent set port ${port} ok"
+			log "uTorrent set port ${port} ok"
 			;;
 	esac
 }
@@ -178,14 +214,15 @@ refresh_tr() {
 }
 
 start() {
-	case "$CLIENT" in
+	case "$CLITYPE" in
 		Deluge)       refresh_de ;;
+		rTorrent)     refresh_rt ;;
+		µTorrent)     refresh_ut ;;
 		qBittorrent)  refresh_qb ;;
 		Transmission) refresh_tr ;;
-		rTorrent)     refresh_rt ;;
 		Vuze|Azureus) refresh_vu ;;
 		*)
-			log "Unsupported client: '${CLIENT}'"
+			log "Unsupported client: '${CLITYPE}'"
 			return 1
 			;;
 	esac

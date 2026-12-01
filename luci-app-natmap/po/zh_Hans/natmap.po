@@ -479,6 +479,9 @@ msgstr "URI 协议头"
 msgid "Username"
 msgstr "用户名"
 
+msgid "If not set, leave it blank"
+msgstr "没有设置留空"
+
 #: htdocs/luci-static/resources/view/natmap.js
 msgid "Via natmap"
 msgstr "经由 natmap"

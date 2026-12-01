@@ -124,7 +124,7 @@ return view.extend({
             network.getNetworks(),
             nikki.listfiles(nikki.profilesDir),
             nikki.listfiles(nikki.subscriptionsDir),
-            L.resolveDefault(fs.read_direct('/etc/nikki/res/cdn.list'), ''),
+            fs.trimmed('/etc/nikki/res/cdn.list'),
             uci.load('nikki')
         ]);
     },
@@ -156,16 +156,17 @@ return view.extend({
         o.description = _('Do not expand config anchors when selected');
 
         o = s.taboption('general', form.ListValue, 'github_mirror', _('GitHub Mirror'),
-            _('Select a mirror to replace GitHub URLs in config'));
+            _('Select a mirror to replace GitHub URLs in config')
+            + '<br>' + _('Available server <a href="%s" target="_blank">references</a>')
+                .format('https://raw.githubusercontent.com/vernesong/OpenClash/refs/heads/master/luci-app-openclash/root/usr/share/openclash/res/cdn.list'));
         o.optional = true;
         o.placeholder = _('Unmodified');
-
         o.value('', _('Unmodified'));
         o.value('jsdelivr', _('jsDelivr (cdn.jsdelivr.net)'));
         o.value('fastly', _('jsDelivr Fastly (fastly.jsdelivr.net)'));
         o.value('testingcf', _('jsDelivr China (testingcf.jsdelivr.net)'));
         o.value('gcore', _('jsDelivr Gcore (gcore.jsdelivr.net)'));
-        github_mirror_list?.split('\n').forEach(function (line) {
+        github_mirror_list.split('\n').forEach(function (line) {
             line = line.trim();
             if (!line || line.startsWith('#')) return;
             o.value(line, line);
@@ -177,7 +178,7 @@ return view.extend({
                 'click': ui.createHandlerFn(this, function (ev) {
                     const path = '/etc/nikki/res/cdn.list';
                     const aceDiv = E('div', { 'style': 'width:100%;height:350px;' });
-                    return L.resolveDefault(fs.read_direct(path), '').then(content => {
+                    return fs.trimmed(path).then(content => {
                         const md = ui.showModal(null, [
                             aceDiv,
                             E('div', { 'class': 'button-row' }, [
@@ -203,6 +204,7 @@ return view.extend({
             node.appendChild(btn);
             return node;
         };
+
         o = s.taboption('general', form.Button, '_button', _('Test mirror URL'));
         o.inputstyle = 'action';
         o.inputtitle = _('verify');
@@ -1193,6 +1195,7 @@ return view.extend({
         o.placeholder = _('Unmodified');
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/geoip@release/GeoLite2-ASN.mmdb', _('Loyalsoldier'));
+        // GeoIP.dat GeoSite.dat geoip.metadb ASN.mmdb
 
         o = s.taboption('geox', form.ListValue, 'geox_auto_update', _('GeoX Auto Update'));
         o.optional = true;
