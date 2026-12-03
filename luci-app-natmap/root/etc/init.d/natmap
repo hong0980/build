@@ -184,8 +184,8 @@ natmap_instance() {
 	local sid="$1"
 	procd_open_instance "$sid"
 	procd_set_param command /bin/sh -c '
-		log="'"$LOG_FILE"'"; mkdir -p "$(dirname "$log")";
-		fifo="/tmp/natmap_$$.fifo"; rm -f "$fifo"; mkfifo "$fifo" || exit 1
+		log='"$LOG_FILE"'; mkdir -p "$(dirname "$log")";
+		fifo="'"$STATUS_PATH"'/natmap_$$.fifo"; rm -f "$fifo"; mkfifo "$fifo" || exit 1
 		(
 			cnt=0
 			while IFS= read -r line || [ -n "$line" ]; do
@@ -325,7 +325,7 @@ clear_status_files() {
 	(
 		cd "$STATUS_PATH" || exit 1
 		if [ -n "$sid" ]; then
-			for f in *.json; do
+			for f in natmap_*.json; do
 				[ -e "$f" ] || continue
 				[ "$(jsonfilter -q -i "$f" -e '@.sid')" = "$sid" ] || continue
 				rm -f "$f"

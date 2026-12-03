@@ -48,7 +48,7 @@ fi
 	json_add_string comment "$COMMENT"
 	json_add_string protocol "$protocol"
 	json_add_string inner_ip "$inner_ip"
-	json_dump > "$STATUS_PATH/$PPID.json"
+	json_dump > "$STATUS_PATH/natmap_$PPID.json"
 )
 
 if [ -n "$CLIENT" ]; then

@@ -271,8 +271,8 @@ msgid "NAT loopback"
 msgstr "NAT 环回"
 
 #: htdocs/luci-static/resources/view/natmap.js
-msgid "NATBehavior-Test port open on"
-msgstr "NATBehavior-Test 开放端口"
+msgid "Port used for NAT testing"
+msgstr "NAT 测试使用端口"
 
 #: htdocs/luci-static/resources/view/natmap.js
 #: root/usr/share/luci/menu.d/luci-app-natmap.json

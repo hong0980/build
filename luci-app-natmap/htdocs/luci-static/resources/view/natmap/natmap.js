@@ -44,19 +44,14 @@ const callDownloadStunList = rpc.declare({
 
 function getStatus() {
 	const status = {};
-	return L.resolveDefault(callServiceList(conf), {})
-		.then(res => res[conf]?.instances ?? {})
+	return callServiceList(conf)
+		.then(res => res[conf].instances ?? {})
 		.then(instances => Promise.all(
 			Object.entries(instances)
 				.filter(([, i]) => i.running && i.pid)
 				.map(([k, i]) =>
-					fs.read(`/var/run/natmap/${i.pid}.json`)
-						.then(r => {
-							status[k] = Object.assign(
-								JSON.parse(r), { running: i.running }
-							);
-						})
-						.catch(() => {})
+					fs.trimmed(`/var/run/natmap/natmap_${i.pid}.json`)
+						.then(r => status[k] = Object.assign(JSON.parse(r), { running: i.running }))
 				)
 		))
 		.then(() => status);
@@ -119,16 +114,14 @@ const StunListValue = form.ListValue.extend({
 		const node = this.super('renderWidget', arguments);
 		const selectEl = node.querySelector('select');
 		const customInput = E('input', { 'class': 'cbi-input-text', 'placeholder': _('Custom server') });
-		const addBtn = E('button', {
-			'class': 'btn cbi-button-add',
-			'click': ui.createHandlerFn(this, function() {
-				this._appendOption(selectEl, (customInput.value || '').trim(), true);
-				customInput.value = '';
-			})
-		}, _('Add'));
-		const extraBar = E('div', {
-			'style': 'display: flex; gap: 6px; margin-top: 6px;'
-		}, [ customInput, addBtn ]);
+		const extraBar = E('div', { 'style': 'display: flex; gap: 6px; margin-top: 6px;' },
+			[ customInput, E('button', {
+				'class': 'btn cbi-button-add',
+				'click': ui.createHandlerFn(this, function() {
+					this._appendOption(selectEl, (customInput.value || '').trim(), true);
+					customInput.value = '';
+				})
+			}, _('Add')) ]);
 		const dlBtn = E('button', {
 			'class': 'btn cbi-button-action',
 			'click': ui.createHandlerFn(this, function() {
@@ -306,7 +299,7 @@ return view.extend({
 			return target;
 		}
 
-		o = s.option(form.Value, 'test_port', _('NATBehavior-Test port open on'),
+		o = s.option(form.Value, 'test_port', _('Port used for NAT testing'),
 			_('Please check <a href="%s"><b>Firewall Rules</b></a> to avoid port conflicts.<br />')
 				.format(L.url('admin', 'network', 'firewall'))
 			+ _('LuCI check may not detect all conflicts.'));
@@ -478,6 +471,7 @@ return view.extend({
 		o.datatype = 'or(hostname, hostport)';
 		o.depends('cus_enable', '1');
 		o.modalonly = true;
+		parseList(tcp_list).forEach((srv) => srv && o.value(srv));
 
 		o = s.taboption('general', form.Value, 'http_server', _('HTTP server'), _('For TCP mode'));
 		o.datatype = 'or(hostname, hostport)';
@@ -608,7 +602,7 @@ return view.extend({
 		o.default = o.disabled;
 		o.rmempty = false;
 		o.retain = true;
-		o.depends({ 'forward': '1', 'forward_port': '0' });
+		o.depends('refresh', '1');
 		o.modalonly = true;
 
 		o = s.taboption('forward', form.ListValue, 'clt_type', _('managed client'));
@@ -645,6 +639,7 @@ return view.extend({
 
 		o = s.taboption('forward', form.Value, 'clt_username', _('Username'), _('If not set, leave it blank'));
 		o.retain = true;
+		o.depends('refresh', '1');
 		o.modalonly = true;
 
 		o = s.taboption('forward', form.Value, 'clt_password', _('Password'), _('If not set, leave it blank'));

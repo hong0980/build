@@ -7,29 +7,6 @@
 
 . /etc/natmap/scripts/common.sh
 
-refresh_vu() {
-	local url="${scheme:-http}://${host}:${web_port}/xmlrpc"
-	local xml res
-
-	xml='<?xml version="1.0"?><methodCall><methodName>Plugin.setPluginConfig</methodName><params><param><value><string>TCP.Listen.Port</string></value></param><param><value><int>'"${port}"'</int></value></param></params></methodCall>'
-
-	res="$(http_call -X POST \
-		-H "Content-Type: text/xml" \
-		${username:+-u "${username}:${password}"} \
-		-d "$xml" \
-		--url "$url")"
-
-	case "$res" in
-		*"<fault>"*|"")
-			log "Vuze set port ${port} failed: $res"
-			return 1
-			;;
-		*)
-			log "Vuze set port ${port} ok"
-			;;
-	esac
-}
-
 refresh_rt() {
 	local origin="${scheme:-http}://${host}:${web_port}"
 	local res; res="$(http_call -X POST \
@@ -214,15 +191,14 @@ refresh_tr() {
 }
 
 start() {
-	case "$CLITYPE" in
+	case "$CLIENT" in
 		Deluge)       refresh_de ;;
 		rTorrent)     refresh_rt ;;
 		µTorrent)     refresh_ut ;;
 		qBittorrent)  refresh_qb ;;
 		Transmission) refresh_tr ;;
-		Vuze|Azureus) refresh_vu ;;
 		*)
-			log "Unsupported client: '${CLITYPE}'"
+			log "Unsupported client: '${CLIENT}'"
 			return 1
 			;;
 	esac
