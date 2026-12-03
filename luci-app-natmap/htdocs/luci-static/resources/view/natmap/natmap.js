@@ -254,80 +254,6 @@ return view.extend({
 		o.default = 5;
 		o.rmempty = false;
 
-		function portHits(port, spec) {
-			let p = Number(port);
-			if (!Number.isInteger(p) || p < 1 || p > 65535) return false;
-			return String(spec || '').trim().split(/\s+/).some(function(part) {
-				let m = part.match(/^(\d+)(?:-(\d+))?$/);
-				if (!m) return false;
-				let a = +m[1], b = +(m[2] || m[1]);
-				return p >= Math.min(a, b) && p <= Math.max(a, b);
-			});
-		}
-
-		function ruleConflicts(sid, portField, port) {
-			if (uci.get(fw, sid, 'enabled') === '0') return false;
-			let proto = String(uci.get(fw, sid, 'proto') || 'all').toLowerCase();
-			if (proto !== 'all' && proto !== 'any' &&
-				!proto.split(/\s+/).some(function(t) { return t === 'tcp' || t === 'udp'; }))
-				return false;
-			let src = uci.get(fw, sid, 'src') || '';
-			if (src !== 'wan' && src !== '*') return false;
-			return portHits(port, uci.get(fw, sid, portField));
-		}
-
-		function upsertNatTestRule(port) {
-			let fields = {
-				name: nattest_fw_rulename,
-				src: 'wan', proto: 'tcp udp',
-				dest_port: port, target: 'ACCEPT'
-			};
-
-			let target = null;
-			uci.sections(fw, 'rule', function(sec, sid) {
-				if (uci.get(fw, sid, 'name') !== nattest_fw_rulename) return;
-				if (target === null) {
-					target = sid;
-					for (let k in fields) uci.set(fw, sid, k, fields[k]);
-				} else {
-					uci.remove(fw, sid);
-				}
-			});
-
-			if (target === null && (target = uci.add(fw, 'rule')))
-				for (let k in fields) uci.set(fw, target, k, fields[k]);
-			return target;
-		}
-
-		o = s.option(form.Value, 'test_port', _('Port used for NAT testing'),
-			_('Please check <a href="%s"><b>Firewall Rules</b></a> to avoid port conflicts.<br />')
-				.format(L.url('admin', 'network', 'firewall'))
-			+ _('LuCI check may not detect all conflicts.'));
-		o.datatype = 'and(port, min(1))';
-		o.placeholder = 6777;
-		o.rmempty = false;
-		o.validate = function(section_id, value) {
-			let conflict = false;
-			uci.sections(fw, 'redirect', function(sec, sid) {
-				if (ruleConflicts(sid, 'src_dport', value)) conflict = true;
-			});
-			if (conflict) return _('This port is already used');
-
-			uci.sections(fw, 'rule', function(sec, sid) {
-				if (uci.get(fw, sid, 'name') === nattest_fw_rulename) return;
-				if ((uci.get(fw, sid, 'dest') || '') !== '') return;
-				if (ruleConflicts(sid, 'dest_port', value)) conflict = true;
-			});
-			if (conflict) return _('This port is already used');
-			return true;
-		};
-
-		o.write = function(section_id, value) {
-			if (uci.get(conf, section_id, 'test_port') !== value)
-				uci.set(conf, section_id, 'test_port', value);
-			upsertNatTestRule(value);
-		};
-
 		o = s.option(form.Button, '_nattest', _('Check NAT Behavior'));
 		o.inputtitle = _('Check');
 		o.inputstyle = 'apply';
@@ -336,12 +262,11 @@ return view.extend({
 			o.description = _('To check NAT Behavior you need to install <a href="%s"><b>stuntman-client</b></a> first')
 				.format('https://github.com/muink/openwrt-stuntman');
 		}
-		o.onclick = function() {
-			let test_port     = uci.get_first(conf, 'global', 'test_port')    || '';
-			let udp_stun_host = uci.get_first(conf, 'global', 'def_udp_stun') || '';
-			let tcp_stun_host = uci.get_first(conf, 'global', 'def_tcp_stun') || '';
+		o.onclick = function(ev, section_id) {
+			const udp_stun_host = this.section.getUIElement(section_id, 'def_udp_stun').getValue() || uci.get_first(conf, 'global', 'def_udp_stun') || '';
+			const tcp_stun_host = this.section.getUIElement(section_id, 'def_tcp_stun').getValue() || uci.get_first(conf, 'global', 'def_tcp_stun') || '';
 
-			if (!test_port || !udp_stun_host || !tcp_stun_host) {
+			if (!udp_stun_host || !tcp_stun_host) {
 				ui.addNotification(null, E('p', _('Please save settings first.')), 'warning');
 				return;
 			}
@@ -349,7 +274,7 @@ return view.extend({
 			return fs.exec('/etc/natmap/scripts/natcheck.sh', [
 				udp_stun_host + (udp_stun_host.match(/:\d+$/) ? '' : ':3478'),
 				tcp_stun_host + (tcp_stun_host.match(/:\d+$/) ? '' : ':3478'),
-				test_port, nattest_result_path])
+				nattest_result_path])
 				.then(() => { window.location = window.location.href.split('#')[0]; })
 				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error'); });
 		};
