@@ -21,6 +21,14 @@ const methods = {
 				return { algorithm: [] };
 		}
 	},
+	setInitAction: {
+		args: { action: 'string', instance: 'string' },
+		call: function(req) {
+			const action   = req.args?.action   || '';
+			const instance = req.args?.instance || '';
+			return { success: system([ 'service', 'natmap', action, instance ]) == 0 };
+		}
+	},
 	download_stun_list: {
 		args: { url: 'string' },
 		call: function(req) {
@@ -28,29 +36,29 @@ const methods = {
 			if (!url) return { ok: false, error: 'missing url' };
 
 			const marker = '__CURL_END__:';
-			const cmd = `curl -fsSL --connect-timeout 10 --retry 3 --retry-delay 1 -w '${marker}%{http_code}' -- ${shellquote(url)} 2>&1`;
+			const cmd = `curl -sSL --connect-timeout 10 --max-time 60 --retry 5 --retry-all-errors --retry-delay 2 -w '\\n${marker}%{http_code}' -- ${shellquote(url)} 2>/dev/null`;
 
 			const proc = popen(cmd, 'r');
 			if (!proc) return { ok: false, error: 'popen failed' };
+
 			const raw_out = proc.read('all') || '';
 			const code = proc.close();
+			const pos = index(raw_out, '\n' + marker);
 
-			const pos = index(raw_out, marker);
-			let body = raw_out;
-			let http_code = '000';
+			if (pos === -1)
+				return { ok: false, error: 'curl failed (exit: ' + code + ')' };
 
-			if (pos !== -1) {
-				body = substr(raw_out, 0, pos);
-				http_code = substr(raw_out, pos + length(marker), 3);
-			}
+			const body = substr(raw_out, 0, pos);
+			const http_code = substr(raw_out, pos + length('\n' + marker), 3);
 
-			if (code !== 0) {
-				let err_msg = trim(body);
-				if (!err_msg) err_msg = 'curl failed (exit:' + code + ', http:' + http_code + ')';
-				return { ok: false, error: err_msg, http_code: http_code };
-			}
+			if (code !== 0)
+				return { ok: false, error: 'curl failed (exit: ' + code + ')', http_code: http_code };
 
-			if (!trim(body)) return { ok: false, error: 'empty response', http_code: http_code };
+			if (http_code < '200' || http_code >= '300')
+				return { ok: false, error: 'HTTP request failed', http_code: http_code };
+
+			if (!trim(body))
+				return { ok: false, error: 'empty response', http_code: http_code };
 
 			return { ok: true, content: body, http_code: http_code };
 		}

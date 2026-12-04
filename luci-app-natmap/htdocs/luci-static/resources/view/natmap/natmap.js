@@ -42,6 +42,13 @@ const callDownloadStunList = rpc.declare({
 	expect: { '': {} }
 });
 
+const callInitAction = rpc.declare({
+	object: 'luci.natmap',
+	method: 'setInitAction',
+	params: [ 'action', 'instance' ],
+	expect: { '': {} }
+});
+
 function getStatus() {
 	const status = {};
 	return callServiceList(conf)
@@ -51,7 +58,10 @@ function getStatus() {
 				.filter(([, i]) => i.running && i.pid)
 				.map(([k, i]) =>
 					fs.trimmed(`/var/run/natmap/natmap_${i.pid}.json`)
-						.then(r => status[k] = Object.assign(JSON.parse(r), { running: i.running }))
+						.then(r => {
+							if (!r) return;
+							status[k] = Object.assign(JSON.parse(r), { running: i.running });
+						})
 				)
 		))
 		.then(() => status);
@@ -105,70 +115,37 @@ function parseList(text) {
 	return out;
 }
 
-const StunListValue = form.ListValue.extend({
-	renderWidget: function(section_id, option_index, cfgvalue) {
-		this.keylist = this.keylist || [];
-		if (cfgvalue != null && cfgvalue !== '' && !this.keylist.includes(cfgvalue))
-			this.value(cfgvalue, cfgvalue);
+function renderStunWidget(section_id, option_index, cfgvalue) {
+	const self = this;
+	self.keylist = self.keylist || [];
+	if (cfgvalue) self.value(cfgvalue);
 
-		const node = this.super('renderWidget', arguments);
-		const selectEl = node.querySelector('select');
-		const customInput = E('input', { 'class': 'cbi-input-text', 'placeholder': _('Custom server') });
-		const extraBar = E('div', { 'style': 'display: flex; gap: 6px; margin-top: 6px;' },
-			[ customInput, E('button', {
-				'class': 'btn cbi-button-add',
-				'click': ui.createHandlerFn(this, function() {
-					this._appendOption(selectEl, (customInput.value || '').trim(), true);
-					customInput.value = '';
-				})
-			}, _('Add')) ]);
-		const dlBtn = E('button', {
+	return E('div', { class: 'control-group' }, [
+		form.Value.prototype.renderWidget.call(self, section_id, option_index, cfgvalue),
+		E('button', {
 			'class': 'btn cbi-button-action',
-			'click': ui.createHandlerFn(this, function() {
-				return callDownloadStunList(this.downloadUrl).then((res) => {
+			'click': ui.createHandlerFn(self, function(section_id) {
+				return callDownloadStunList(self.downloadUrl).then((res) => {
 					if (!res || !res.ok)
-						throw new Error((res && res.error) || _('Download failed'));
+						throw new Error(res.error + (res.http_code ? ' (HTTP ' + res.http_code + ')' : ''));
 
-					let added = 0;
-					parseList(res.content).forEach((line) => {
-						if (line && !this.keylist.includes(line)) {
-							added++;
-							this._appendOption(selectEl, line, false);
-						}
-					});
+					let info = _('Server list is up to date');
+					const newSrv = parseList(res.content)
+						.filter((line) => line && !self.keylist.includes(line));
 
-					ui.addTimeLimitedNotification(null, E('p', added > 0
-						? _('Updated server list, added %d servers').format(added)
-						: _('Server list is up to date')), 2000, 'info');
-
-					if (added > 0) fs.write(this.listPath, res.content).catch(() => {});
+					if (newSrv.length > 0) {
+						newSrv.forEach((srv) => self.value(srv));
+						self.getUIElement(section_id).addChoices(newSrv);
+						fs.write(self.listPath, res.content).catch(() => {});
+						info = _('Updated server list, added %d servers').format(newSrv.length);
+					}
+					ui.addTimeLimitedNotification(null, E('p', info), 2000, 'info');
 				}).catch((e) =>
 					ui.addTimeLimitedNotification(null, E('p', _('Download failed: %s').format(e.message)), 5000, 'error')
 				);
-			})
-		}, _('Download Server List'));
-
-		node.classList.add('control-group');
-		node.appendChild(dlBtn);
-		requestAnimationFrame(() => {
-			if (node.parentNode && extraBar.parentNode !== node.parentNode)
-				node.insertAdjacentElement('afterend', extraBar);
-		});
-		return node;
-	},
-
-	_appendOption: function(selectEl, val, selectNow) {
-		if (!val) return;
-		if (!this.keylist.includes(val)) {
-			this.value(val, val);
-			if (selectEl) selectEl.appendChild(E('option', { 'value': val }, val));
-		}
-		if (selectNow && selectEl) {
-			selectEl.value = val;
-			selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-		}
-	}
-});
+			}, section_id)
+		}, _('Download Server List'))]);
+}
 
 return view.extend({
 	load() {
@@ -200,35 +177,51 @@ return view.extend({
 		o = s.option(form.Flag, 'enable', _('Enable'));
 		o.default = o.disabled;
 		o.rmempty = false;
-
-		o = s.option(form.Button, '_reload', _('Reload'));
-		o.inputtitle = _('Reload');
-		o.inputstyle = 'apply';
-		o.onclick = function() {
-			return fs.exec('/etc/init.d/natmap', ['reload', ''])
-				.then(() => { window.location = window.location.href.split('#')[0]; })
-				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error'); });
+		o.renderWidget = function (section_id, option_index, cfgvalue) {
+			return E('div', { style: 'align-items:center;display:flex;gap:15px;' }, [
+				form.Flag.prototype.renderWidget.apply(this, arguments),
+				E('button', {
+					'class': 'btn cbi-button-negative',
+					'click': ui.createHandlerFn(this, function () {
+						return callInitAction('restart').then(res => {
+							if (!res || !res.success)
+								ui.addNotification(null, E('p', _('Restart failed')), 'error');
+						})
+					})
+				}, _('Restart')),
+				E('button', {
+					'class': 'btn cbi-button-action',
+					'click': ui.createHandlerFn(this, function () {
+						return callInitAction('reload').then(res => {
+							if (!res || !res.success)
+								ui.addNotification(null, E('p', _('Reload failed')), 'error');
+						})
+					})
+				}, _('Reload'))
+			]);
 		};
 
 		o = s.option(form.Value, 'boot_delay', _('Boot delay'),
 			_('Delay in seconds before starting the service.'));
 		o.datatype = 'uinteger';
 
-		o = s.option(StunListValue, 'def_tcp_stun', _('Global TCP STUN server'),
+		o = s.option(form.Value, 'def_tcp_stun', _('Global TCP STUN server'),
 			_('Available server <a href="%s" target="_blank">references</a>')
 				.format('https://github.com/muink/rfc5780-stun-server/blob/master/valid_hosts_rfc5780_tcp.txt'));
 		o.rmempty = false;
 		o.downloadUrl = 'https://raw.githubusercontent.com/muink/rfc5780-stun-server/master/valid_hosts_rfc5780_tcp.txt';
 		o.listPath = tcp_list_file;
 		parseList(tcp_list).forEach((srv) => srv && o.value(srv));
+		o.renderWidget = L.bind(renderStunWidget, o);
 
-		o = s.option(StunListValue, 'def_udp_stun', _('Global UDP STUN server'),
+		o = s.option(form.Value, 'def_udp_stun', _('Global UDP STUN server'),
 			_('Available server <a href="%s" target="_blank">references</a>')
 				.format('https://github.com/muink/rfc5780-stun-server/blob/master/valid_hosts_rfc5780.txt'));
 		o.rmempty = false;
 		o.downloadUrl = 'https://raw.githubusercontent.com/muink/rfc5780-stun-server/master/valid_hosts_rfc5780.txt';
 		o.listPath = udp_list_file;
 		parseList(udp_list).forEach((srv) => srv && o.value(srv));
+		o.renderWidget = L.bind(renderStunWidget, o);
 
 		o = s.option(form.Value, 'def_http_server', _('Global HTTP keep-alive server'));
 		o.datatype = 'or(hostname, hostport)';
@@ -263,8 +256,8 @@ return view.extend({
 				.format('https://github.com/muink/openwrt-stuntman');
 		}
 		o.onclick = function(ev, section_id) {
-			const udp_stun_host = this.section.getUIElement(section_id, 'def_udp_stun').getValue() || uci.get_first(conf, 'global', 'def_udp_stun') || '';
-			const tcp_stun_host = this.section.getUIElement(section_id, 'def_tcp_stun').getValue() || uci.get_first(conf, 'global', 'def_tcp_stun') || '';
+			let udp_stun_host = this.section.getUIElement(section_id, 'def_udp_stun').getValue() || '';
+			let tcp_stun_host = this.section.getUIElement(section_id, 'def_tcp_stun').getValue() || '';
 
 			if (!udp_stun_host || !tcp_stun_host) {
 				ui.addNotification(null, E('p', _('Please save settings first.')), 'warning');
@@ -275,8 +268,8 @@ return view.extend({
 				udp_stun_host + (udp_stun_host.match(/:\d+$/) ? '' : ':3478'),
 				tcp_stun_host + (tcp_stun_host.match(/:\d+$/) ? '' : ':3478'),
 				nattest_result_path])
-				.then(() => { window.location = window.location.href.split('#')[0]; })
-				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error'); });
+				.then(() => window.location = window.location.href.split('#')[0])
+				.catch(e => ui.addNotification(null, E('p', e.message), 'error'));
 		};
 
 		if (nattest_result.length) {
@@ -527,7 +520,6 @@ return view.extend({
 		o.default = o.disabled;
 		o.rmempty = false;
 		o.retain = true;
-		o.depends('refresh', '1');
 		o.modalonly = true;
 
 		o = s.taboption('forward', form.ListValue, 'clt_type', _('managed client'));
@@ -821,14 +813,17 @@ return view.extend({
 		o.modalonly = true;
 
 		o = s.option(form.Button, '_reload');
-		o.inputtitle = _('⭮');
+		o.inputtitle = _('Reload');
 		o.inputstyle = 'apply';
 		o.onclick = function(ev, section_id) {
-			return fs.exec('/etc/init.d/natmap', ['reload', section_id])
-				.catch((e) => { ui.addNotification(null, E('p', e.message), 'error'); });
+			return callInitAction('reload', section_id).then(res => {
+				if (!res || !res.success)
+					ui.addNotification(null, E('p', _('%s Reload failed').format(section)), 'error');
+			});
 		};
 		o.editable = true;
 		o.modalonly = false;
+		o.width = '7%';
 
 		return m.render();
 	}

@@ -10,25 +10,22 @@ PROG="$(command -v stunclient)"
 [ -x "$PROG" ] || exit 1
 [ "$#" -ge 2 ] || exit 1
 
+FW=''
 udpstun="$1"
 tcpstun="$2"
 output="$3"
-
 FW_MARK="natmap_natcheck_$$"
 
-# 参数白名单校验（防注入）
 [ "$(echo "$udpstun" | sed 's|[A-Za-z0-9:.-]||g')" = "" ] || exit 1
 [ "$(echo "$tcpstun" | sed 's|[A-Za-z0-9:.-]||g')" = "" ] || exit 1
 
-# 防火墙后端探测：fw4 (nftables) 优先，回退 fw3 (iptables)
-FW=''
 if [ -x "$(command -v nft)" ] && nft list chain inet fw4 input_wan >/dev/null 2>&1; then
 	FW='fw4'
 fi
 
-# 从 65535 往下找空闲端口，$* 为要排除的端口
 get_free_port() {
-	local p=65535
+	local min_p=5000
+	local p=$(( min_p + RANDOM % (65536 - min_p) ))
 	while [ "$p" -ge 1024 ]; do
 		case " $* " in
 			*" $p "*) p=$((p - 1)); continue ;;
@@ -42,9 +39,9 @@ get_free_port() {
 	return 1
 }
 
-port_ub="$(get_free_port)"                        || exit 1   # UDP behavior
-port_uf="$(get_free_port "$port_ub")"             || exit 1   # UDP filtering
-port_tb="$(get_free_port "$port_ub" "$port_uf")"  || exit 1   # TCP behavior
+port_ub="$(get_free_port)"                       || exit 1
+port_uf="$(get_free_port "$port_ub")"            || exit 1
+port_tb="$(get_free_port "$port_ub" "$port_uf")" || exit 1
 
 fw_setup() {
 	if [ -n "$FW" ]; then
@@ -72,10 +69,8 @@ fw_cleanup() {
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir" 2>/dev/null; fw_cleanup' EXIT INT TERM
-
 fw_setup
 
-# 并发执行三个测试（不同端口，互不干扰）
 (timeout 30 $PROG --protocol udp --mode behavior  --localport "$port_ub" "${udpstun%:*}" "${udpstun#*:}" 2>/dev/null > "$tmpdir/ub") & p1=$!
 (timeout 30 $PROG --protocol udp --mode filtering --localport "$port_uf" "${udpstun%:*}" "${udpstun#*:}" 2>/dev/null > "$tmpdir/uf") & p2=$!
 (timeout 15 $PROG --protocol tcp --mode behavior  --localport "$port_tb" "${tcpstun%:*}" "${tcpstun#*:}" 2>/dev/null > "$tmpdir/tb") & p3=$!
@@ -84,9 +79,6 @@ wait $p1 $p2 $p3
 udp_b="$(cat "$tmpdir/ub")"
 udp_f="$(cat "$tmpdir/uf")"
 tcp_result="$(cat "$tmpdir/tb")"
-rm -rf "$tmpdir"
-
-# 合并 UDP 两次输出并按 key 去重（binding/local/mapped 取 behavior，filtering 取 filtering）
 udp_result="$(printf '%s\n%s\n' "$udp_b" "$udp_f" | awk '{ k=$0; sub(/: .*/, "", k) } !seen[k]++')"
 
 cat <<- EOF
@@ -134,23 +126,17 @@ if [ -n "$output" ]; then
 	{
 		cat <<-'EOF'
 			<style>
-			.natres {
-			    display: flex; gap: 12px; flex-wrap: wrap; margin: 6px 0;
-			    font-family: "Consolas, monospace";
-			    font-variant-numeric: tabular-nums;
-			}
-			.natres .col { flex: 1; min-width: 260px; background: #fff; border: 1px solid #e4e4e7;
-			    border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
-			.natres .col h4 { margin: 0; padding: 8px 14px; font-size: 13px; letter-spacing: .5px;
-			    background: #f4f4f5; color: #52525b; border-bottom: 1px solid #e4e4e7; }
+			.natres { display: flex; gap: 12px; flex-wrap: wrap; }
+			.natres .col { flex: 1; min-width: 260px; border: 1px solid #e4e4e7;
+				border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+			.natres .col h4 { margin: 0; padding: 3px 9px; font-size: 13px; background: #f4f4f5; }
 			.natres .col.udp h4 { border-top: 3px solid #3b82f6; }
 			.natres .col.tcp h4 { border-top: 3px solid #a855f7; }
-			.natres .body { padding: 8px 14px 10px; }
+			.natres .body { padding: 6px 10px 10px; }
 			.natres .kv { display: flex; justify-content: space-between; align-items: center; gap: 10px;
-			    padding: 5px 0; border-bottom: 1px dashed #e4e4e7; font-size: 13px; line-height: 1.7; }
+				padding: 5px 0; border-bottom: 1px solid #e4e4e7; font-size: 13px; line-height: 1.7; }
 			.natres .kv:last-child { border-bottom: 0; }
-			.natres .bdg { padding: 3px 12px; border-radius: 999px; font-size: 12px;
-			    font-weight: 600; white-space: nowrap; }
+			.natres .bdg  { font-weight: 600; }
 			.natres .ok   { color: #008000; }
 			.natres .bad  { color: #dc2626; }
 			.natres .eim  { color: #7cfc00; }
@@ -158,8 +144,7 @@ if [ -n "$output" ]; then
 			.natres .adm  { color: #b45309; }
 			.natres .apdm { color: #c2410c; }
 			.natres .unk  { color: #71717a; }
-			.natres .vv   { color: #27272a; font-weight: 600;
-			    font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace; }
+			.natres .vv   { color: #27272a; }
 			.natres .nat-tmo { color: #a1a1aa; text-align: center; padding: 18px 0; }
 			</style>
 			<div class="natres">

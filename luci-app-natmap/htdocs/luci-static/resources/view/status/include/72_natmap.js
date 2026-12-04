@@ -17,7 +17,10 @@ function getStatus() {
 				.filter(([, i]) => i.running && i.pid)
 				.map(([k, i]) =>
 					L.fs.trimmed(`/var/run/natmap/natmap_${i.pid}.json`)
-						.then(r => status[k] = Object.assign(JSON.parse(r), { running: i.running }))
+						.then(r => {
+							if (!r) return;
+							status[k] = Object.assign(JSON.parse(r), { running: i.running });
+						})
 				)
 		))
 		.then(() => status);
