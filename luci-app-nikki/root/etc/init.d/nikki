@@ -4,30 +4,25 @@ START=99
 STOP=10
 USE_PROCD=1
 . "$IPKG_INSTROOT/etc/nikki/scripts/include.sh"
+config_load nikki
 
 extra_command 'clear_logs' 'Clear logs if size exceeds the limit'
 extra_command 'update_subscription' 'Update subscription by section id'
 
 boot() {
-	config_load nikki
-	local enabled start_delay
-	config_get_bool enabled config "enabled" 0
-	config_get  start_delay config "start_delay" 0
-	if [ "$enabled" = 1 -a "$start_delay" -gt 0 ]; then
-		log "App" "Start after %s seconds." "$start_delay"
-		sleep "$start_delay"
-	fi
+	sleep "$(uci -q get nikki.config.start_delay || echo 0)"
 	start
 }
 
 start_service() {
-	config_load nikki
-	local core enabled temp_config="$(mktemp)"
+	local enabled
 	config_get_bool enabled config enabled 0
 	[ "$enabled" = 1 ] || return
 
+	local core temp_config="$(mktemp)"
 	config_get core config core 'meta'
 	set -- "${RUN_DIR}/core/${core}-mihomo"
+	[ -f "$1" -a ! -x "$1" ] && chmod +x "$1"
 	[ -x "$1" ] || set -- '/usr/bin/mihomo'
 	[ -x "$1" ] || set -- '/usr/libexec/mihomo'*
 	[ -x "$1" ] && ! [ "$1" -ef "$PROG" ] && ln -sf "$1" "$PROG"
@@ -305,7 +300,6 @@ start_service() {
 service_started() {
 	[ -f "$STARTED_FLAG_PATH" ] || return
 
-	config_load nikki
 	local proxy_enabled
 	config_get_bool proxy_enabled proxy "enabled" 0
 	if [ "$proxy_enabled" = 0 ]; then
@@ -439,7 +433,6 @@ service_triggers() {
 }
 
 cleanup() {
-	config_load nikki
 	local log_clear_at_stop dummy_device tun_route_table tproxy_route_table
 	config_get_bool log_clear_at_stop log clear_at_stop 0
 	config_get dummy_device       routing dummy_device       "nikki-dummy"
@@ -487,7 +480,6 @@ cleanup() {
 }
 
 clear_logs() {
-	config_load nikki
 	local limit limit_unit limit_bytes=0
 	config_get limit      log limit 1
 	config_get limit_unit log limit_unit "MB"
@@ -497,14 +489,15 @@ clear_logs() {
 		MB) limit_bytes=$((limit * 1024 * 1024)) ;;
 		GB) limit_bytes=$((limit * 1024 * 1024 * 1024)) ;;
 	esac
+	KEEP_LINES=200
 
-	[ -f "$APP_LOG_PATH" ] && [ $(wc -c < "$APP_LOG_PATH") -ge "$limit_bytes" ] && {
-		> "$APP_LOG_PATH"
+	[ -f "$APP_LOG_PATH" ] && [ $(wc -c < "$APP_LOG_PATH" | tr -d ' ') -ge "$limit_bytes" ] && {
+		tail -n "$KEEP_LINES" "$APP_LOG_PATH" > "${APP_LOG_PATH}.tmp" && mv "${APP_LOG_PATH}.tmp" "$APP_LOG_PATH"
 		log "Log" "App log is cleared due to scheduled clear and exceeding size limits."
 	}
 
-	[ -f "$CORE_LOG_PATH" ] && [ $(wc -c < "$CORE_LOG_PATH") -ge "$limit_bytes" ] && {
-		> "$CORE_LOG_PATH"
+	[ -f "$CORE_LOG_PATH" ] && [ $(wc -c < "$CORE_LOG_PATH" | tr -d ' ') -ge "$limit_bytes" ] && {
+		tail -n "$KEEP_LINES" "$CORE_LOG_PATH" > "${CORE_LOG_PATH}.tmp" && mv "${CORE_LOG_PATH}.tmp" "$CORE_LOG_PATH"
 		log "Log" "Core log is cleared due to scheduled clear and exceeding size limits."
 	}
 }

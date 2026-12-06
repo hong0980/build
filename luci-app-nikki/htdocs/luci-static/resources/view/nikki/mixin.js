@@ -124,7 +124,7 @@ return view.extend({
             network.getNetworks(),
             nikki.listfiles(nikki.profilesDir),
             nikki.listfiles(nikki.subscriptionsDir),
-            L.resolveDefault(fs.read_direct('/etc/nikki/res/cdn.list'), ''),
+            fs.trimmed('/etc/nikki/res/cdn.list'),
             uci.load('nikki')
         ]);
     },
@@ -155,29 +155,30 @@ return view.extend({
         o = s.taboption('general', form.Flag, 'explode', _('Anchors'));
         o.description = _('Do not expand config anchors when selected');
 
-        o = s.taboption('general', form.ListValue, 'github_mirror', _('GitHub Mirror'),
-            _('Select a mirror to replace GitHub URLs in config'));
+        o = s.taboption('general', form.Value, 'github_mirror', _('GitHub Mirror'),
+            _('Select a mirror to replace GitHub URLs in config')
+            + '<br>' + _('Available server <a href="%s" target="_blank">references</a>')
+                .format('https://raw.githubusercontent.com/vernesong/OpenClash/refs/heads/master/luci-app-openclash/root/usr/share/openclash/res/cdn.list'));
         o.optional = true;
         o.placeholder = _('Unmodified');
-
         o.value('', _('Unmodified'));
         o.value('jsdelivr', _('jsDelivr (cdn.jsdelivr.net)'));
         o.value('fastly', _('jsDelivr Fastly (fastly.jsdelivr.net)'));
         o.value('testingcf', _('jsDelivr China (testingcf.jsdelivr.net)'));
         o.value('gcore', _('jsDelivr Gcore (gcore.jsdelivr.net)'));
-        github_mirror_list?.split('\n').forEach(function (line) {
+        github_mirror_list.split('\n').forEach(function (line) {
             line = line.trim();
             if (!line || line.startsWith('#')) return;
             o.value(line, line);
         });
         o.renderWidget = function (section_id, option_index, cfgvalue) {
-            const node = form.ListValue.prototype.renderWidget.apply(this, arguments);
+            const node = form.Value.prototype.renderWidget.apply(this, arguments);
             const btn = E('button', {
                 'class': 'btn cbi-button-positive',
                 'click': ui.createHandlerFn(this, function (ev) {
                     const path = '/etc/nikki/res/cdn.list';
                     const aceDiv = E('div', { 'style': 'width:100%;height:350px;' });
-                    return L.resolveDefault(fs.read_direct(path), '').then(content => {
+                    return fs.trimmed(path).then(content => {
                         const md = ui.showModal(null, [
                             aceDiv,
                             E('div', { 'class': 'button-row' }, [
@@ -199,91 +200,90 @@ return view.extend({
                     });
                 })
             }, _('Edit'));
-            node.classList.add('control-group');
-            node.appendChild(btn);
-            return node;
-        };
-        o = s.taboption('general', form.Button, '_button', _('Test mirror URL'));
-        o.inputstyle = 'action';
-        o.inputtitle = _('verify');
-        o.onclick = function (ev, section_id) {
-            const testUrl = 'https://raw.githubusercontent.com/MetaCubeX/mihomo/HEAD/README.md';
-            const style = 'margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee;';
-            const resultBox = E('div', {
-                style: 'width:100%;height:320px;overflow-y:auto;font-family:Consolas, monospace;font-size:12px;line-height:1.5;border:1px solid #ddd;border-radius:4px;padding:8px;background:#fafafa;'
-            });
-            const progressBar = E('div', { style: 'margin-bottom:8px;font-size:13px;color:#666;' }, _('Testing...'));
+            const vbtn = E('button', {
+                'class': 'btn cbi-button-action',
+                'click': ui.createHandlerFn(this, function (ev) {
+                    const testUrl = 'https://raw.githubusercontent.com/MetaCubeX/mihomo/HEAD/README.md';
+                    const style = 'margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee;';
+                    const resultBox = E('div', {
+                        style: 'width:100%;height:320px;overflow-y:auto;font-family:Consolas, monospace;font-size:12px;line-height:1.5;border:1px solid #ddd;border-radius:4px;padding:8px;background:#fafafa;'
+                    });
+                    const progressBar = E('div', { style: 'margin-bottom:8px;font-size:13px;color:#666;' }, _('Testing...'));
 
-            ui.showModal(_('GitHub Mirror Test'), [
-                E('div', {}, [progressBar, resultBox]),
-                E('div', { class: 'right' }, [
-                    E('button', { class: 'btn cbi-button-negative', click: ui.hideModal }, _('Dismiss'))
-                ]),
-            ], 'cbi-modal');
+                    ui.showModal(_('GitHub Mirror Test'), [
+                        E('div', {}, [progressBar, resultBox]),
+                        E('div', { class: 'right' }, [
+                            E('button', { class: 'btn cbi-button-negative', click: ui.hideModal }, _('Dismiss'))
+                        ]),
+                    ], 'cbi-modal');
 
-            const options = [];
-            const mirrorOpt = this.section.getOption('github_mirror');
+                    const options = [];
+                    const mirrorOpt = this.section.getOption('github_mirror');
 
-            if (mirrorOpt.keylist && mirrorOpt.vallist) {
-                for (let i = 0; i < mirrorOpt.keylist.length; i++) {
-                    const val = mirrorOpt.keylist[i];
-                    if (!val || val === '' || val === '-') continue;
-                    options.push({ value: val, text: mirrorOpt.vallist[i] || val });
-                }
-            }
-
-            const currentVal = mirrorOpt.formvalue(section_id);
-            if (currentVal && currentVal !== '' && currentVal !== '-') {
-                if (!options.some(opt => opt.value === currentVal))
-                    options.unshift({ value: currentVal, text: `${_('Custom')}: ${currentVal}` });
-            }
-
-            if (!options.length)
-                return progressBar.textContent = _('No mirrors to test');
-
-            let idx = 0;
-
-            function appendResult(node) {
-                resultBox.appendChild(node);
-                resultBox.scrollTop = resultBox.scrollHeight;
-            }
-
-            function errResult(opt, msg) {
-                return E('div', { style: style }, [
-                    E('span', { style: 'color:red;font-weight:600;' }, `${idx} ✗ ${opt.text}`), E('br'),
-                    E('span', { style: 'color:red;' }, msg || _('failed'))
-                ]);
-            }
-
-            function testNext() {
-                if (idx >= options.length) {
-                    progressBar.innerHTML = '';
-                    progressBar.appendChild(E('span', { style: 'color:#28a745;font-weight:600;' }, `✓ ${_('Done')}`));
-                    return;
-                }
-
-                progressBar.textContent = `${_('Testing ')} ${idx} / ${options.length}`;
-                const opt = options[idx++];
-
-                callTestMirror(testUrl, opt.value).then(function (res) {
-                    if (res.status === 'ok') {
-                        appendResult(E('div', { style: style }, [
-                            E('span', { style: 'color:green;font-weight:600;' }, `${idx} ✓ ${opt.text}`), ' ',
-                            E('span', { style: 'color:green;' }, `HTTP ${res.httpcode}  ${res.elapsed_ms}ms`), E('br'),
-                            E('span', { style: 'color:#1e1e1e;font-size:11px;' }, res.url)
-                        ]));
-                    } else if (res.status === 'skip') {
-                        appendResult(E('div', { style: style }, [
-                            E('span', { style: 'color:#888;' }, `- ${opt.text}  (skip)`)
-                        ]));
-                    } else {
-                        appendResult(errResult(opt, res.message));
+                    if (mirrorOpt.keylist && mirrorOpt.vallist) {
+                        for (let i = 0; i < mirrorOpt.keylist.length; i++) {
+                            const val = mirrorOpt.keylist[i];
+                            if (!val || val === '' || val === '-') continue;
+                            options.push({ value: val, text: mirrorOpt.vallist[i] || val });
+                        }
                     }
-                }).catch(function (err) {
-                    appendResult(errResult(opt, err.message || _('timeout')));
-                }).finally(function () { testNext(); });
-            }
-            testNext();
+
+                    const currentVal = mirrorOpt.formvalue(section_id);
+                    if (currentVal && currentVal !== '' && currentVal !== '-') {
+                        if (!options.some(opt => opt.value === currentVal))
+                            options.unshift({ value: currentVal, text: `${_('Custom')}: ${currentVal}` });
+                    }
+
+                    if (!options.length)
+                        return progressBar.textContent = _('No mirrors to test');
+
+                    let idx = 0;
+
+                    function appendResult(node) {
+                        resultBox.appendChild(node);
+                        resultBox.scrollTop = resultBox.scrollHeight;
+                    }
+
+                    function errResult(opt, msg) {
+                        return E('div', { style: style }, [
+                            E('span', { style: 'color:red;font-weight:600;' }, `${idx} ✗ ${opt.text}`), E('br'),
+                            E('span', { style: 'color:red;' }, msg || _('failed'))
+                        ]);
+                    }
+
+                    function testNext() {
+                        if (idx >= options.length) {
+                            progressBar.innerHTML = '';
+                            progressBar.appendChild(E('span', { style: 'color:#28a745;font-weight:600;' }, `✓ ${_('Done')}`));
+                            return;
+                        }
+
+                        progressBar.textContent = `${_('Testing ')} ${idx} / ${options.length}`;
+                        const opt = options[idx++];
+
+                        callTestMirror(testUrl, opt.value).then(function (res) {
+                            if (res.status === 'ok') {
+                                appendResult(E('div', { style: style }, [
+                                    E('span', { style: 'color:green;font-weight:600;' }, `${idx} ✓ ${opt.text}`), ' ',
+                                    E('span', { style: 'color:green;' }, `HTTP ${res.httpcode}  ${res.elapsed_ms}ms`), E('br'),
+                                    E('span', { style: 'color:#1e1e1e;font-size:11px;' }, res.url)
+                                ]));
+                            } else if (res.status === 'skip') {
+                                appendResult(E('div', { style: style }, [
+                                    E('span', { style: 'color:#888;' }, `- ${opt.text}  (skip)`)
+                                ]));
+                            } else {
+                                appendResult(errResult(opt, res.message));
+                            }
+                        }).catch(function (err) {
+                            appendResult(errResult(opt, err.message || _('timeout')));
+                        }).finally(function () { testNext(); });
+                    }
+                    testNext();
+                })
+            }, _('verify'));
+
+            return E('div', { class: 'control-group' }, [node, btn, vbtn]);
         };
 
         o = s.taboption('general', form.ListValue, 'match_process', _('Match Process'), _('find-process-mode'));
@@ -1193,6 +1193,7 @@ return view.extend({
         o.placeholder = _('Unmodified');
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/geoip@release/GeoLite2-ASN.mmdb', _('Loyalsoldier'));
+        // GeoIP.dat GeoSite.dat geoip.metadb ASN.mmdb
 
         o = s.taboption('geox', form.ListValue, 'geox_auto_update', _('GeoX Auto Update'));
         o.optional = true;
