@@ -1,6 +1,5 @@
 #!/bin/sh
 
-chmod +x /etc/init.d/nikki /etc/nikki/scripts/* 2>/dev/null || true
 . /lib/functions.sh
 . /etc/nikki/scripts/include.sh
 

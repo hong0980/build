@@ -1,5 +1,5 @@
 #!/bin/sh
 mkdir -p /etc/taskplan
-chmod +x /etc/init.d/taskplan /usr/sbin/taskplanhandler
+chmod +x /usr/sbin/taskplanhandler
 rm -rf /tmp/luci-*
 exit 0
