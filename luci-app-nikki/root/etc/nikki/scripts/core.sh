@@ -63,8 +63,10 @@ _try_download() {
 		req_url="${url}${sep}flag=${ua}"
 	fi
 
-	curl -sfL --max-time 120 --connect-timeout 15 --retry 2 \
-		-A "$ua" -D "$hdr" -o "$out" "$req_url" > /dev/null 2>&1 || return 1
+	curl -sfL --max-time 30 --connect-timeout 5 \
+		--retry 1 --retry-delay 1 \
+		--speed-limit 1024 --speed-time 10 \
+		-A "$ua" -D "$hdr" -o "$out" "$req_url"
 
 	[ "$(yq -r '(has("proxies") or has("proxy-groups") or has("proxy-providers")) // false' "$out" 2>/dev/null)" = "true" ]
 }
