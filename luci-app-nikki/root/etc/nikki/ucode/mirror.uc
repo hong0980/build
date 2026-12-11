@@ -77,19 +77,114 @@ if (target) {
 	};
 };
 
-if (config.dns['fake-ip-filter-mode'] == 'rule') {
+const natmapOn = uci_bool(uci.get('nikki', 'proxy', 'natmap'));
+let stunDoms = [];
+if (natmapOn && config.dns && config.dns['enhanced-mode'] == 'fake-ip') {
+	const addDom = raw => {
+		let h = replace(trim(`${raw ?? ''}`), /^https?:\/\//i, '');
+		h = split(h, '/')[0] ?? '';
+		if (!h || match(h, /^\[/)) return;
+		h = trim(split(h, ':')[0] ?? '');
+		if (h && !match(h, /^[0-9.]+$/)) push(stunDoms, h);
+	};
+
+	push(stunDoms, 'qq.com');
+	uci.foreach('natmap', 'global', g => {
+		if (!uci_bool(g.enable)) return;
+		addDom(g.def_tcp_stun);
+		addDom(g.def_udp_stun);
+		addDom(g.def_http_server);
+	});
+	uci.foreach('natmap', 'natmap', n => {
+		if (!uci_bool(n.enable)) return;
+		addDom(n.stun_server);
+		addDom(n.http_server);
+	});
+	stunDoms = uniq(stunDoms);
+}
+
+const raw_mode = lc(config.dns['fake-ip-filter-mode'] ?? 'blacklist');
+const mode = (raw_mode == 'rule' && !length(config.dns['fake-ip-filter'])) ? 'blacklist' : raw_mode;
+if (mode == 'rule') {
 	const filter = config.dns['fake-ip-filter'];
-	if (filter) {
-		let hasMatch;
-		for (let i = 0; i < length(filter); i++) {
-			const g = filter[i];
-			hasMatch = match(g, /^MATCH/i);
-			if (match(g, /,(fake-ip|real-ip)$/i)) continue;
-			const action = hasMatch ? 'fake-ip' : 'real-ip';
-			push(exprs, `.dns.fake-ip-filter[${i}] = ${qs(`${g},${action}`)}`);
-		};
-		if (!hasMatch) push(exprs, `.dns.fake-ip-filter[${length(filter)}] = ${qs('MATCH,fake-ip')}`);
-	} else push(exprs, `.dns.fake-ip-filter-mode = ${qs('blacklist')}`);
+	let hasMatch = false;
+	const toRule = (g) => {
+		if (match(g, /^(DOMAIN|DOMAIN-SUFFIX|DOMAIN-KEYWORD|GEOSITE|RULE-SET|MATCH),/i)) return g;
+		const m1 = match(g, /^(geosite|rule-set|ruleset):(.+)$/i);
+		if (m1) return `${uc(m1[1]) == 'GEOSITE' ? 'GEOSITE' : 'RULE-SET'},${m1[2]}`;
+		const m2 = match(g, /^\+\.(.+)$/);
+		if (m2) return `DOMAIN-SUFFIX,${m2[1]}`;
+		const m3 = match(g, /^\*\.(.+)$/);
+		if (m3) return `DOMAIN-KEYWORD,${m3[1]}`;
+		return match(g, /\./) ? `DOMAIN,${g}` : `DOMAIN-KEYWORD,${g}`;
+	};
+
+	for (let i = 0; i < length(filter); i++) {
+		const m = match(filter[i], /^(.*),(fake-ip|real-ip)$/i);
+		const body = m ? m[1] : filter[i];
+		const action = m ? lc(m[2]) : 'real-ip';
+		const rule = toRule(body);
+		hasMatch ||= match(rule, /^MATCH/i);
+		push(exprs, `.dns.fake-ip-filter[${i}] = ${qs(`${rule},${action}`)}`);
+	};
+
+	if (!hasMatch) push(exprs, `.dns.fake-ip-filter[${length(filter)}] = ${qs(`MATCH,fake-ip`)}`);
+	if (natmapOn && length(stunDoms)) {
+		const items = ['DOMAIN-REGEX,^stun\\.,real-ip'];
+		for (let d in stunDoms)
+			if (!match(d, /^stun\./i)) push(items, `DOMAIN-SUFFIX,${d},real-ip`);
+		push(exprs, `(.dns["fake-ip-filter"] // []) as $cur | .dns["fake-ip-filter"] = (${sprintf('%J', items)} + $cur)`);
+	}
+} else if (natmapOn && length(stunDoms)) {
+	const wild = ['stun.*', 'stun.*.*', 'stun.*.*.*'];
+	if (mode == 'blacklist') {
+		const items = wild + map(stunDoms, d => `+.${d}`);
+		push(exprs, `(.dns["fake-ip-filter"] // []) as $cur | .dns["fake-ip-filter"] = (${sprintf('%J', items)} + $cur)`);
+	} else if (mode == 'whitelist') {
+		const delItems = wild + map(stunDoms, d => `+.${d}`);
+		const cond = join(' and ', map(delItems, x => `. != ${qs(x)}`));
+		push(exprs, `(.dns["fake-ip-filter"] | select(. != null)) |= map(select(${cond}))`);
+	}
+};
+
+if (natmapOn) {
+	const mk = v => (v = trim(`${v ?? ''}`)) ? (match(v, /^0x/i) ? hex(v) : uci_int(v)) : null;
+	const fw_list = uci_array(uci.get('nikki', 'proxy', 'bypass_fwmark'));
+	const seen = {}, marks = [];
+	for (let x in fw_list) {
+		const n = mk(x);
+		if (n) seen[n] = true;
+	}
+
+	let def_fw = null;
+	uci.foreach('natmap', 'global', g => {
+		if (uci_bool(g.enable) && g.def_fwmark_value && def_fw == null)
+			def_fw = g.def_fwmark_value;
+	});
+	uci.foreach('natmap', 'natmap', n => {
+		if (uci_bool(n.enable)) push(marks, n.fwmark_value || def_fw);
+	});
+
+	let changed = false;
+	for (let v in marks) {
+		const n = mk(v);
+		if (n && !seen[n]) {
+			seen[n] = true;
+			push(fw_list, sprintf('0x%x', n));
+			changed = true;
+		}
+	}
+
+	if (changed) {
+		uci.set('nikki', 'proxy', 'bypass_fwmark', fw_list);
+		uci.save('nikki');
+		uci.commit('nikki');
+	}
+	push(exprs, `(.tun | select(. != null)) |= (.["auto-route"] = false | .["auto-redirect"] = false)`);
+	push(exprs, `(.rules // []) as $cur | .rules = [
+		"DOMAIN-REGEX,^stun\\.,DIRECT",
+		"AND,((NETWORK,UDP),(DST-PORT,3478)),DIRECT"
+	] + $cur`);
 };
 
 if (bc('url_enabled')) {
@@ -134,78 +229,6 @@ if (bc('url_enabled')) {
 	}
 
 	for (let j = sp; j < length(spare); j++) push(exprs, `del(${ppq(spare[j])})`);
-};
-
-if (uci_bool(uci.get('nikki', 'proxy', 'natmap'))) {
-	const fw_list = uci_array(uci.get('nikki', 'proxy', 'bypass_fwmark'));
-	const mk = v => (v = trim(`${v ?? ''}`)) ? (match(v, /^0x/i) ? hex(v) : uci_int(v)) : null;
-	const seen = {}, marks = [];
-	for (let x in fw_list) seen[mk(split(`${x}`, '/')[0])] = true;
-
-	let def_fw = null;
-	uci.foreach('natmap', 'global', g => {
-		if (uci_bool(g.enable) && g.def_fwmark_value) push(marks, def_fw = g.def_fwmark_value);
-	});
-	uci.foreach('natmap', 'natmap', n => {
-		if (uci_bool(n.enable)) push(marks, n.fwmark_value || def_fw);
-	});
-
-	let changed = false;
-	for (let v in marks) {
-		const n = mk(v);
-		if (n && !seen[n]) {
-			seen[n] = true;
-			push(fw_list, sprintf('0x%x', n));
-			changed = true;
-		}
-	}
-	if (changed) {
-		uci.set('nikki', 'proxy', 'bypass_fwmark', fw_list);
-		uci.save('nikki');
-		uci.commit('nikki');
-	}
-
-	push(exprs, `(.tun | select(. != null)) |= (.["auto-route"] = false | .["auto-redirect"] = false)`);
-
-	if (config.dns && config.dns['enhanced-mode'] == 'fake-ip') {
-		const domains = ['qq.com'];
-		const addDom = raw => {
-			let h = replace(trim(`${raw ?? ''}`), /^https?:\/\//i, '');
-			h = split(h, '/')[0] ?? '';
-			if (!h || match(h, /^\[/)) return;
-			h = trim(split(h, ':')[0] ?? '');
-			if (h && !match(h, /^[0-9.]+$/)) push(domains, h);
-		};
-
-		uci.foreach('natmap', 'global', g => {
-			if (!uci_bool(g.enable)) return;
-			addDom(g.def_tcp_stun); addDom(g.def_udp_stun); addDom(g.def_http_server);
-		});
-		uci.foreach('natmap', 'natmap', n => {
-			if (!uci_bool(n.enable)) return;
-			addDom(n.stun_server); addDom(n.http_server);
-		});
-
-		const raw_mode = lc(config.dns['fake-ip-filter-mode'] ?? 'blacklist');
-		const mode = (raw_mode == 'rule' && !length(config.dns['fake-ip-filter'])) ? 'blacklist' : raw_mode;
-		const items = mode == 'rule' ? ['DOMAIN-REGEX,^stun[0-9]*\\.,real-ip'] : ['stun.*', 'stun.*.*', 'stun.*.*.*'];
-
-		for (let d in uniq(domains)) {
-			if (mode == 'rule') {
-				if (!match(d, /^stun[0-9]*\./i)) push(items, `DOMAIN-SUFFIX,${d},real-ip`);
-			} else if (mode == 'whitelist') {
-				push(items, d, `*.${d}`, `+.${d}`);
-			} else if (!match(d, /^stun\./i)) {
-				push(items, `+.${d}`);
-			}
-		}
-
-		const cond = join(' and ', map(items, x => `. != ${qs(x)}`));
-		push(exprs, mode == 'whitelist'
-			? `(.dns["fake-ip-filter"] | select(. != null)) |= map(select(${cond}))`
-			: `(.dns["fake-ip-filter"] // []) as $cur | .dns["fake-ip-filter"] = (${sprintf('%J', items)} + ($cur | map(select(${cond}))))`
-		);
-	}
 };
 
 push(exprs, `
