@@ -437,6 +437,9 @@ table inet nikki {
 			{%elif (c_version == 2): %}
 				socket cgroupv2 level 2 "services/{{ cgroup_name }}" counter return
 			{% endif %}
+			{% for (let fwmark in bypass_fwmark): %}
+				meta mark & {{ fwmark.mask }} == {{ fwmark.mark }} counter return
+			{% endfor %}
 			{% if (length(dns_hijack_nfproto) > 0): %}
 				jump router_dns_hijack
 			{% endif %}
@@ -503,6 +506,9 @@ table inet nikki {
 	{% if (lan_proxy): %}
 		chain dstnat {
 			type nat hook prerouting priority dstnat + 1; policy accept;
+			{% for (let fwmark in bypass_fwmark): %}
+				meta mark & {{ fwmark.mask }} == {{ fwmark.mark }} counter return
+			{% endfor %}
 			{% if (length(dns_hijack_nfproto) > 0): %}
 				iifname @lan_inbound_device jump lan_dns_hijack
 			{% endif %}
