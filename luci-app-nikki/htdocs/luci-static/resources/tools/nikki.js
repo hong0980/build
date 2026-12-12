@@ -219,7 +219,7 @@ return baseclass.extend({
     debugLogPath:      '/var/log/nikki/debug.log',
     nftDir:            '/etc/nikki/nftables',
     ui_array:          [
-        ["https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages-no-fonts.zip", "Zashboard"],
+        ["https://github.com/Zephyruso/zashboard/archive/refs/heads/gh-pages.zip", "Zashboard"],
         ["https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip", "MetaCubeXD"],
         ["https://github.com/MetaCubeX/Yacd-meta/archive/refs/heads/gh-pages.zip", "YACD"],
         ["https://github.com/MetaCubeX/Razord-meta/archive/refs/heads/gh-pages.zip", "Razord"]
