@@ -184,7 +184,10 @@ if (natmapOn) {
 		uci.commit('nikki');
 	}
 	push(exprs, `
-		(.tun | select(. != null)) |= (.["auto-route"] = false | .["auto-redirect"] = false) |
+		(.tun | select(. != null)) |= (
+			.["auto-route"] = false | .["auto-redirect"] = false |
+			del(.["route-address"], .["route-address-set"], .["route-exclude-address-set"])
+		) |
 		(.rules // []) as $cur | .rules = [
 			"DOMAIN-REGEX,(^|\\.)stun,DIRECT",
 			"AND,((NETWORK,UDP),(DST-PORT,3478-3479/5349-5350/19302)),DIRECT"
@@ -222,13 +225,13 @@ if (bc('url_enabled')) {
 				old = spare[sp++];
 				init = ppq(old);
 			} else {
-				init = `{"type":"http","proxy":"DIRECT","interval":43200,"url":${url_q},"filter":${qs(filter)},"health-check":{"enable":true,"interval":${hc_int},"expected-status": 204,"url":${qs(hc_url)}},"path":${path_q},"override":{"additional-prefix":${prefix_q}}}`;
+				init = `{"type":"http","proxy":"DIRECT","interval":28800,"url":${url_q},"filter":${qs(filter)},"health-check":{"enable":true,"interval":${hc_int},"expected-status": 204,"url":${qs(hc_url)}},"path":${path_q},"override":{"additional-prefix":${prefix_q}}}`;
 			}
 		}
 
 		if (init) push(exprs, `${ppq(name)} = ${init}`);
 		push(exprs, `${ppq(name)} |= (
-			.url = ${url_q} | .interval = 43200 | .path = ${path_q} |
+			.url = ${url_q} | .interval = 28800 | .path = ${path_q} |
 			.override.additional-prefix = ${prefix_q} | .health-check.expected-status = 204
 		)`);
 		if (old) push(exprs, `del(${ppq(old)})`);

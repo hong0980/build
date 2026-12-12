@@ -1,5 +1,7 @@
 /etc/nikki/profiles/
-/etc/nikki/mixin.yaml
+/etc/nikki/mixin/mixin.yaml
 /etc/nikki/subscriptions/
+/etc/nikki/run/proxies/
 /etc/nikki/run/providers/rule/
 /etc/nikki/run/providers/proxy/
+/etc/nikki/run/cache.db

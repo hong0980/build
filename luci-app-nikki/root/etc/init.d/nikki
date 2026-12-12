@@ -340,83 +340,86 @@ service_started() {
 	local dns_mode; dns_mode=$(yq -M '.dns.enhanced-mode // ""' "$RUN_PROFILE_PATH")
 	local fake_ip6_range; fake_ip6_range=$(yq -M '.dns.fake-ip-range6 // ""' "$RUN_PROFILE_PATH")
 	local tun_device; tun_device=$(yq -M "(.tun | select(.enable) | .device) // (.listeners[] | select(.name == \"$tun_listener_name\" and .type == \"tun\") | .device)" "$RUN_PROFILE_PATH")
-	if [ "$core_only" = 0 ]; then
-		log "Proxy" "Enabled."
-		if [ "$tun_enable" = 1 ]; then
-			log "Proxy" "Waiting for tun device online within %s seconds..." "$tun_timeout"
-			while [ "$tun_timeout" -gt 0 ]; do
-				if ip -j link show dev "$tun_device" 2>/dev/null | jsonfilter -q -e "@[@['flags'][@='UP']]" > /dev/null 2>&1; then
-					log "Proxy" "TUN device is online."
-					break
-				fi
-				tun_timeout=$((tun_timeout - tun_interval))
-				sleep "$tun_interval"
-			done
-			if [ "$tun_timeout" -le 0 ]; then
-				log "Proxy" "Timeout, TUN device is not online."
-				log "App" "Exit."
-				return
-			fi
-		fi
 
-		if mount | grep -q -w "^cgroup"; then
-			mkdir -p "/sys/fs/cgroup/net_cls/$cgroup_name"
-			echo "$cgroup_id"    > "/sys/fs/cgroup/net_cls/$cgroup_name/net_cls.classid"
-			cat "$PID_FILE_PATH" > "/sys/fs/cgroup/net_cls/$cgroup_name/cgroup.procs"
-		fi
+	uci_set nikki routing tun_device "$tun_device"
+	uci_commit nikki
 
-		if [ "$tproxy_enable" = 1 ] && (lsmod | grep -q br_netfilter); then
-			if [ "$ipv4_proxy" = 1 ]; then
-				local bridge_nf_call_iptables; bridge_nf_call_iptables=$(sysctl -e -n net.bridge.bridge-nf-call-iptables)
-				if [ "$bridge_nf_call_iptables" = 1 ]; then
-					touch "$BRIDGE_NF_CALL_IPTABLES_FLAG_PATH"
-					sysctl -q -w net.bridge.bridge-nf-call-iptables=0
-				fi
+	log "Proxy" "Enabled."
+	if [ "$tun_enable" = 1 ]; then
+		log "Proxy" "Waiting for tun device online within %s seconds..." "$tun_timeout"
+		while [ "$tun_timeout" -gt 0 ]; do
+			if ip -j link show dev "$tun_device" 2>/dev/null | jsonfilter -q -e "@[@['flags'][@='UP']]" > /dev/null 2>&1; then
+				log "Proxy" "TUN device is online."
+				break
 			fi
-			if [ "$ipv6_proxy" = 1 ]; then
-				local bridge_nf_call_ip6tables; bridge_nf_call_ip6tables=$(sysctl -e -n net.bridge.bridge-nf-call-ip6tables)
-				if [ "$bridge_nf_call_ip6tables" = 1 ]; then
-					touch "$BRIDGE_NF_CALL_IP6TABLES_FLAG_PATH"
-					sysctl -q -w net.bridge.bridge-nf-call-ip6tables=0
-				fi
-			fi
-		fi
-
-		if [ "$tproxy_enable" = 1 ]; then
-			if [ "$ipv4_proxy" = 1 ]; then
-				ip -4 route add local default dev lo table "$tproxy_route_table"
-				ip -4 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
-			fi
-			if [ "$ipv6_proxy" = 1 ]; then
-				ip -6 route add local default dev lo table "$tproxy_route_table"
-				ip -6 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
-			fi
-		fi
-		if [ "$tun_enable" = 1 ]; then
-			if [ "$ipv4_proxy" = 1 ]; then
-				ip -4 route add unicast default dev "$tun_device" table "$tun_route_table"
-				ip -4 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
-			fi
-			if [ "$ipv6_proxy" = 1 ]; then
-				ip -6 route add unicast default dev "$tun_device" table "$tun_route_table"
-				ip -6 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
-			fi
-			$FIREWALL_INCLUDE_SH
-		fi
-		if [ "$dns_mode" = "fake-ip" -a -n "$fake_ip6_range" ]; then
-			ip link add "$dummy_device" type dummy
-			ip link set dev "$dummy_device" up
-			ip -6 route add "$fake_ip6_range" dev "$dummy_device"
-		fi
-
-		utpl -S "/etc/nikki/ucode/hijack.ut" | nft -f -
-		if nft list tables | grep -q nikki; then
-			log "Proxy" "Hijack successful."
-		else
-			log "Proxy" "Hijack failed."
+			tun_timeout=$((tun_timeout - tun_interval))
+			sleep "$tun_interval"
+		done
+		if [ "$tun_timeout" -le 0 ]; then
+			log "Proxy" "Timeout, TUN device is not online."
 			log "App" "Exit."
+			return
 		fi
 	fi
+
+	if mount | grep -q -w "^cgroup"; then
+		mkdir -p "/sys/fs/cgroup/net_cls/$cgroup_name"
+		echo "$cgroup_id" > "/sys/fs/cgroup/net_cls/$cgroup_name/net_cls.classid"
+		cat "$PID_FILE_PATH" > "/sys/fs/cgroup/net_cls/$cgroup_name/cgroup.procs"
+	fi
+
+	if [ "$tproxy_enable" = 1 ] && (lsmod | grep -q br_netfilter); then
+		if [ "$ipv4_proxy" = 1 ]; then
+			local bridge_nf_call_iptables; bridge_nf_call_iptables=$(sysctl -e -n net.bridge.bridge-nf-call-iptables)
+			if [ "$bridge_nf_call_iptables" = 1 ]; then
+				touch "$BRIDGE_NF_CALL_IPTABLES_FLAG_PATH"
+				sysctl -q -w net.bridge.bridge-nf-call-iptables=0
+			fi
+		fi
+		if [ "$ipv6_proxy" = 1 ]; then
+			local bridge_nf_call_ip6tables; bridge_nf_call_ip6tables=$(sysctl -e -n net.bridge.bridge-nf-call-ip6tables)
+			if [ "$bridge_nf_call_ip6tables" = 1 ]; then
+				touch "$BRIDGE_NF_CALL_IP6TABLES_FLAG_PATH"
+				sysctl -q -w net.bridge.bridge-nf-call-ip6tables=0
+			fi
+		fi
+	fi
+	# ip route and rule
+	if [ "$tproxy_enable" = 1 ]; then
+		if [ "$ipv4_proxy" = 1 ]; then
+			ip -4 route add local default dev lo table "$tproxy_route_table"
+			ip -4 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
+		fi
+		if [ "$ipv6_proxy" = 1 ]; then
+			ip -6 route add local default dev lo table "$tproxy_route_table"
+			ip -6 rule add pref "$tproxy_rule_pref" fwmark "$tproxy_fw_mark/$tproxy_fw_mask" table "$tproxy_route_table"
+		fi
+	fi
+	if [ "$tun_enable" = 1 ]; then
+		if [ "$ipv4_proxy" = 1 ]; then
+			ip -4 route add unicast default dev "$tun_device" table "$tun_route_table"
+			ip -4 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
+		fi
+		if [ "$ipv6_proxy" = 1 ]; then
+			ip -6 route add unicast default dev "$tun_device" table "$tun_route_table"
+			ip -6 rule add pref "$tun_rule_pref" fwmark "$tun_fw_mark/$tun_fw_mask" table "$tun_route_table"
+		fi
+		$FIREWALL_INCLUDE_SH
+	fi
+	if [ "$dns_mode" = "fake-ip" ] && [ -n "$fake_ip6_range" ]; then
+		ip link add "$dummy_device" type dummy
+		ip link set dev "$dummy_device" up
+		ip -6 route add "$fake_ip6_range" dev "$dummy_device"
+	fi
+
+	utpl -S "/etc/nikki/ucode/hijack.ut" | nft -f -
+	if nft list tables | grep -q nikki; then
+		log "Proxy" "Hijack successful."
+	else
+		log "Proxy" "Hijack failed."
+		log "App" "Exit."
+	fi
+	touch "$HIJACKED_FLAG_PATH"
 }
 
 service_stopped() {
@@ -469,6 +472,7 @@ cleanup() {
 	done
 
 	rm "$STARTED_FLAG_PATH" > /dev/null 2>&1
+	rm "$HIJACKED_FLAG_PATH" > /dev/null 2>&1
 
 	if rm "$BRIDGE_NF_CALL_IPTABLES_FLAG_PATH" > /dev/null 2>&1; then
 		sysctl -q -w net.bridge.bridge-nf-call-iptables=1

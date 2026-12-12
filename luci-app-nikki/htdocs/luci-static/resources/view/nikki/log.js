@@ -125,7 +125,7 @@ return view.extend({
                     ]));
                 }
 
-                const toolbar = E('div', { 'style': 'display: flex; gap: 12px; margin-bottom: 6px;' }, buttons);
+                const toolbar = E('div', {'style': 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;'}, buttons);
                 el.insertBefore(toolbar, textareaEl);
                 return el;
             };

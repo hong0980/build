@@ -140,7 +140,6 @@
 table inet nikki {
 	set dns_hijack_nfproto {
 		type nf_proto
-		flags interval
 		{% if (length(dns_hijack_nfproto) > 0): %}
 			elements = { {{ join(', ', dns_hijack_nfproto) }} }
 		{% endif %}
@@ -148,7 +147,6 @@ table inet nikki {
 
 	set proxy_nfproto {
 		type nf_proto
-		flags interval
 		{% if (length(proxy_nfproto) > 0): %}
 			elements = { {{ join(', ', proxy_nfproto) }} }
 		{% endif %}
@@ -174,8 +172,6 @@ table inet nikki {
 
 	set lan_inbound_device {
 		type ifname
-		flags interval
-		auto-merge
 		{% if (length(lan_inbound_device) > 0): %}
 			elements = { {{ join(', ', map(lan_inbound_device, (x) => `"${x}"`)) }} }
 		{% endif %}
@@ -202,8 +198,6 @@ table inet nikki {
 
 	set bypass_dscp {
 		type dscp
-		flags interval
-		auto-merge
 		{% if (length(bypass_dscp) > 0): %}
 			elements = { {{ join(', ', bypass_dscp) }} }
 		{% endif %}
