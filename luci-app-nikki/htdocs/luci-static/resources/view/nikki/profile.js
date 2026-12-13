@@ -116,7 +116,7 @@ function validatePortRange(section_id, value) {
 
 function validateCertificatePath(section_id, value) {
     if (!value) return true;
-    return /^\//.test(value) ? true : _('Expecting: %s').format(_('absolute path'));
+    return value.startsWith('/') ? true : _('Expecting: %s').format(_('absolute path'));
 }
 
 function uploadCertificate(type, name, ev) {
