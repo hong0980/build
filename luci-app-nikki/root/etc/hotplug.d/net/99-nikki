@@ -24,7 +24,7 @@ if [ "$enabled" = 1 ] && [ "$core_only" = 0 ] && [ "$proxy_enabled" = 1 ]; then
 	if [ "$tcp_mode" = "tun" ] || [ "$udp_mode" = "tun" ]; then
 		if [ "$ACTION" = "add" ] && [ "$INTERFACE" = "$tun_device" ]; then
 			log "Proxy" "TUN device recreated."
-			log "Proxy" "Waiting for tun device online within $tun_timeout seconds..."
+			log "Proxy" "Waiting for tun device online within %s seconds..." "$tun_timeout"
 			(
 				while [ "$tun_timeout" -gt 0 ]; do
 					if ip -j link show dev "$tun_device" 2>/dev/null | jsonfilter -q -e "@[@['flags'][@='UP']]" > /dev/null 2>&1; then

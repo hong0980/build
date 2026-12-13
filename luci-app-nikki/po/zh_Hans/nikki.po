@@ -1563,13 +1563,25 @@ msgid "%s Mixin config."
 msgstr "%s 混入配置。"
 
 msgid "Waiting for tun device online within %s seconds..."
-msgstr "等待 TUN 设备上线，超时时间 %s 秒..."
+msgstr "正在等待 TUN 设备上线，最长等待 %s 秒..."
 
 msgid "TUN device is online."
 msgstr "TUN 设备已上线。"
 
 msgid "Timeout, TUN device is not online."
 msgstr "超时，TUN 设备未上线。"
+
+msgid "Restoring routes for TUN device..."
+msgstr "正在为 TUN 设备恢复路由..."
+
+msgid "Restore routes for TUN device successful."
+msgstr "为 TUN 设备恢复路由成功。"
+
+msgid "Restore routes for TUN device failed."
+msgstr "为 TUN 设备恢复路由失败。"
+
+msgid "TUN device recreated."
+msgstr "TUN 设备已重新创建。"
 
 msgid "Hijack successful."
 msgstr "劫持成功。"
