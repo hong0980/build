@@ -20,13 +20,14 @@ function addMirror(path, val) {
 };
 
 function pgs(k) {
-	return `(.type | test("^(select|fallback|load-balance|url-test)$")) as ${k} |
-			((select($u != "" and ${k}) | .url  = $u)                   // .) |
-			((select($l != "" and ${k}) | .lazy =    ($l | (. == "1"))) // .) |
-			((select($o != "" and ${k}) | .timeout   = ($o | tonumber)) // .) |
-			((select($i != "" and ${k}) | .interval  = ($i | tonumber)) // .) |
-			((select($t != "" and ${k}) | .tolerance = ($t | tonumber)) // .) |
-			((select($m != "" and ${k}) | .["max-failed-times"] = ($m | tonumber)) // .)`;
+	return `(.type | test("^(fallback|load-balance|url-test|smart)$")) as ${k} |
+			(.type == "url-test") as ${k}t |
+			((select($u != "" and ${k})  | .url = $u | .["expected-status"] = 204) // .) |
+			((select($l != "" and ${k})  | .lazy =    ($l | (. == "1"))) // .) |
+			((select($o != "" and ${k})  | .timeout   = ($o | tonumber)) // .) |
+			((select($i != "" and ${k})  | .interval  = ($i | tonumber)) // .) |
+			((select($t != "" and ${k}t) | .tolerance = ($t | tonumber)) // .) |
+			((select($m != "" and ${k})  | .["max-failed-times"] = ($m | tonumber)) // .)`;
 };
 
 const core = gc('core');
@@ -34,7 +35,7 @@ const ugbm = bc('uselightgbm');
 if (match(core, /smart/) && ugbm) {
 	const prefer_asn      = bc('prefer_asn');
 	const collectdata     = bc('collectdata');
-	const policy_priority = gc('policy_priority');
+	const policy_priority = gc('policy_priority') || '';
 	const sample_rate     = gc('sample_rate') || 1.0;
 	const lgbm            = gc('lgbm') || 'Model-large.bin';
 	const collector_size  = gc('smart_collector_size') || 50;
@@ -196,7 +197,7 @@ if (natmapOn) {
 };
 
 if (bc('url_enabled')) {
-	const hc_int = im('interval') || 600;
+	const hc_int = im('interval') || 300;
 	const hc_url = gm('urltest_url') || 'https://cp.cloudflare.com/generate_204';
 	const filter = '^(?!.*(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|流量|到期|机场|下次|版本|官址|备用|过期|已用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|剩余|套餐|重置|域名|USE|USED|TOTAL|EXPIRE|EMAIL|Panel|Channel|Author))';
 
@@ -232,7 +233,13 @@ if (bc('url_enabled')) {
 		if (init) push(exprs, `${ppq(name)} = ${init}`);
 		push(exprs, `${ppq(name)} |= (
 			.url = ${url_q} | .interval = 28800 | .path = ${path_q} |
-			.override.additional-prefix = ${prefix_q} | .health-check.expected-status = 204
+			.override.additional-prefix = ${prefix_q} |
+			.["health-check"] |= (. // {} |
+				.enable = (.enable // true) |
+				.url = (.url // ${qs(hc_url)}) |
+				.interval = (.interval // ${hc_int}) |
+				.["expected-status"] = 204
+			)
 		)`);
 		if (old) push(exprs, `del(${ppq(old)})`);
 	}
@@ -260,9 +267,9 @@ if (length(directDoms)) {
 }
 
 push(exprs, `
-	(${gm('lazy')}     // "") as $l | (${gm('tolerance')}        // "") as $t |
-	(${gm('timeout')}  // "") as $o | (${qs(gm('urltest_url'))}  // "") as $u |
-	(${gm('interval')} // "") as $i | (${gm('max_failed_times')} // "") as $m |
+	(${qs(gm('lazy'))}     // "") as $l | (${qs(gm('tolerance'))}        // "") as $t |
+	(${qs(gm('timeout'))}  // "") as $o | (${qs(gm('urltest_url'))}      // "") as $u |
+	(${qs(gm('interval'))} // "") as $i | (${qs(gm('max_failed_times'))} // "") as $m |
 	.rule-providers |= (. // {} | sort_keys(.) | map_values(
 		(.url | capture("(?P<ext>\\.[^.]+)$").ext // "") as $q |
 		(.path // "./rule_provider/" + key + $q) as $p |
@@ -271,8 +278,15 @@ push(exprs, `
 	.dns |= ((select(.respect-rules == true and (has("proxy-server-nameserver") | not)) |
 		.proxy-server-nameserver = ["https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"]
 	) // .) |
-	.proxy-providers |= (. // {} | (select($u != "") | map_values(.["health-check"].url = $u)) // .) |
-	(.. | select(tag == "!!map")) |= (${pgs('$x')}) | .["proxy-groups"] |= map(${pgs('$y')}) |
+	(.. | select(tag == "!!map" and has("health-check"))) |= (
+		.["health-check"] |= (
+			((select($u != "" and .enable == true) | .url = $u | .["expected-status"] = 204) // .) |
+			((select($l != "" and .enable == true) | .lazy = ($l | (. == "1"))) // .) |
+			((select($o != "" and .enable == true) | .timeout = ($o | tonumber)) // .) |
+			((select($i != "" and .enable == true) | .interval = ($i | tonumber)) // .)
+		)
+	) |
+	(.. | select(tag == "!!map")) |= (${pgs('$x')}) |
 	(.. | select(tag == "!!str")) style="double" |
 	 .. |= map_values(key |= (select(tag == "!!str" and test("[.,:]")) | . style="double") // .)
 `);

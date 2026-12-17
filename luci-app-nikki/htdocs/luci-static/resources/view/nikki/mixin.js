@@ -343,14 +343,14 @@ return view.extend({
         o.datatype = 'uinteger';
         o.placeholder = _('Unmodified');
 
-        o = s.taboption("general", form.Value, "urltest_url", _("URL-Test Address Modify"), _("Batch override the test URL for all url-test / fallback groups. Leave empty to keep each group's original setting."));
+        o = s.taboption("general", form.Value, "urltest_url", _("URL-Test Address Modify"), _("Batch override the test URL for all url-test / fallback / load-balance groups and provider health checks. Leave empty to keep the original setting."));
         o.placeholder = _('Unmodified');
         o.value("https://www.gstatic.com/generate_204", _("Google (Gstatic)"));
         o.value("https://cp.cloudflare.com/generate_204", _("Cloudflare (HTTPS)"));
         o.value("https://www.google.com/generate_204", _("Google"));
         o.value("https://captive.apple.com/generate_204", _("Apple"));
 
-        o = s.taboption("general", form.Value, "tolerance", _("URL-Test Group Tolerance"), _("Delay difference (ms) tolerated before switching to a faster node. Higher values reduce switching frequency but respond slower to real improvements."));
+        o = s.taboption("general", form.Value, "tolerance", _("URL-Test Group Tolerance"), _("Delay difference (ms) tolerated before switching to a faster node. Only applies to url-test groups. Higher values reduce switching frequency but respond slower to real improvements."));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
         o.value("50", _("50 ms (sensitive)"));
@@ -358,26 +358,26 @@ return view.extend({
         o.value("150", _("150 ms (stable)"));
         o.value("200", _("200 ms (very stable)"));
 
-        o = s.taboption("general", form.Value, "interval", _("URL-Test Interval Modify"), _("How often (seconds) each group re-tests node latency."));
+        o = s.taboption("general", form.Value, "interval", _("URL-Test Interval Modify"), _("How often (seconds) each group and provider health check re-tests node latency."));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
         o.value("180", _("180 s (3 min, frequent)"));
         o.value("300", _("300 s (5 min, default)"));
         o.value("600", _("600 s (10 min, relaxed)"));
 
-        o = s.taboption("general", form.Value, "timeout", _("URL-Test Timeout Modify"), _("Maximum time (ms) to wait for a test response before marking it a failure."));
+        o = s.taboption("general", form.Value, "timeout", _("URL-Test Timeout Modify"), _("Maximum time (ms) to wait for a test response before marking it a failure. Applies to groups and provider health checks."));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
         o.value("2000", _("2000 ms (default)"));
         o.value("3000", _("3000 ms (lenient)"));
         o.value("5000", _("5000 ms (high-latency network)"));
 
-        o = s.taboption("general", form.ListValue, "lazy", _("URL-Test Lazy Mode"), _("When enabled, groups only test when there is active traffic instead of testing on a fixed interval, saving resources."));
+        o = s.taboption("general", form.ListValue, "lazy", _("URL-Test Lazy Mode"), _("When enabled, groups and provider health checks only test when in use instead of testing on a fixed interval, saving resources. Disable to keep testing in the background."));
         o.value("", _('Unmodified'));
         o.value('1', _('Enable'));
         o.value('0', _('Disable'));
 
-        o = s.taboption("general", form.Value, "max_failed_times", _("URL-Test Max Failed Times"), _("Consecutive failed tests before a node is marked unavailable."));
+        o = s.taboption("general", form.Value, "max_failed_times", _("URL-Test Max Failed Times"), _("Consecutive failed tests before a node is marked unavailable. Does not apply to provider health checks."));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
         o.value("3", _("3 (default)"));

@@ -1637,8 +1637,23 @@ msgstr "编辑： %s"
 msgid "URL-Test Address Modify"
 msgstr "URL 测速地址修改"
 
-msgid "Batch override the test URL for all url-test / fallback groups. Leave empty to keep each group's original setting."
-msgstr "批量覆盖所有 url-test / fallback 分组的测速地址，留空则保留各分组原有设置"
+msgid "Batch override the test URL for all url-test / fallback / load-balance groups and provider health checks. Leave empty to keep the original setting."
+msgstr "批量覆盖所有 url-test / fallback / load-balance 策略组及订阅健康检查的测速地址。留空保持原始设置。"
+
+msgid "Delay difference (ms) tolerated before switching to a faster node. Only applies to url-test groups. Higher values reduce switching frequency but respond slower to real improvements."
+msgstr "切换到更快节点前容忍的延迟差（毫秒），仅适用于 url-test 策略组。数值越大切换越不频繁，但对真实改善的响应也越慢。"
+
+msgid "How often (seconds) each group and provider health check re-tests node latency."
+msgstr "每个策略组及订阅健康检查重新测试节点延迟的间隔（秒）。"
+
+msgid "Maximum time (ms) to wait for a test response before marking it a failure. Applies to groups and provider health checks."
+msgstr "等待测速响应的最长时间（毫秒），超时标记为失败。适用于策略组及订阅健康检查。"
+
+msgid "When enabled, groups and provider health checks only test when in use instead of testing on a fixed interval, saving resources. Disable to keep testing in the background."
+msgstr "启用后，策略组及订阅健康检查仅在使用时测速，而不是按固定间隔测速，以节省资源。关闭则在后台持续测速。"
+
+msgid "Consecutive failed tests before a node is marked unavailable. Does not apply to provider health checks."
+msgstr "节点被标记为不可用前的连续测速失败次数。不适用于订阅健康检查。"
 
 msgid "Google (CN)"
 msgstr "谷歌（国内）"
@@ -1657,9 +1672,6 @@ msgstr "苹果"
 
 msgid "URL-Test Group Tolerance"
 msgstr "URL 测速容差"
-
-msgid "Delay difference (ms) tolerated before switching to a faster node. Higher values reduce switching frequency but respond slower to real improvements."
-msgstr "切换到更快节点前允许的延迟差值（毫秒）。数值越大切换越不频繁，但对真实的延迟改善反应也越慢"
 
 msgid "In mseconds."
 msgstr "单位毫秒"
@@ -1682,9 +1694,6 @@ msgstr "200 毫秒（非常稳定）"
 msgid "URL-Test Interval Modify"
 msgstr "URL 测速间隔修改"
 
-msgid "How often (seconds) each group re-tests node latency."
-msgstr "各分组重新测速节点延迟的间隔（秒）"
-
 msgid "180 s (3 min, frequent)"
 msgstr "180 秒（3 分钟，频繁）"
 
@@ -1696,9 +1705,6 @@ msgstr "600 秒（10 分钟，宽松）"
 
 msgid "URL-Test Timeout Modify"
 msgstr "URL 测速超时修改"
-
-msgid "Maximum time (ms) to wait for a test response before marking it a failure."
-msgstr "等待测速响应的最长时间（毫秒），超过则判定为失败"
 
 msgid "2000 ms (default)"
 msgstr "2000 毫秒（默认）"
@@ -1712,14 +1718,8 @@ msgstr "5000 毫秒（高延迟网络）"
 msgid "URL-Test Lazy Mode"
 msgstr "URL 测速懒惰模式"
 
-msgid "When enabled, groups only test when there is active traffic instead of testing on a fixed interval, saving resources."
-msgstr "启用后，分组仅在有实际流量时才测速，而非按固定间隔测速，可节省资源"
-
 msgid "URL-Test Max Failed Times"
 msgstr "URL 测速最大失败次数"
-
-msgid "Consecutive failed tests before a node is marked unavailable."
-msgstr "连续测速失败达到该次数后，节点将被标记为不可用"
 
 msgid "3 (default)"
 msgstr "3（默认）"
