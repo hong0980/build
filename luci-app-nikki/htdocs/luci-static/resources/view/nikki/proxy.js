@@ -182,6 +182,14 @@ return view.extend({
         o = s.taboption('misc', form.DynamicList, 'reserved_ip6', _('Reserved IP6'));
         o.datatype = 'ip6addr';
 
+        o = s.taboption('bypass', form.DynamicList, 'direct_domain', _('DIRECT Domain / IP'));
+        o.datatype = 'or(ip4addr, cidr4, hostname)';
+        o.description = _('Domains, IPv4 addresses or CIDR ranges that always connect directly, bypassing the proxy.');
+
+        // o = s.taboption('bypass', form.DynamicList, 'proxy_domain', _('PROXY Domain / IP'));
+        // o.datatype = 'or(ip4addr, cidr4, hostname)';
+        // o.description = _('Domains, IPv4 addresses or CIDR ranges that always go through the proxy.');
+
         return m.render();
     }
 });

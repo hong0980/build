@@ -2794,3 +2794,15 @@ msgstr "GitHub 令牌"
 
 msgid "Unknown"
 msgstr "未知"
+
+msgid "DIRECT Domain / IP"
+msgstr "直连域名 / IP"
+
+msgid "Domains, IPv4 addresses or CIDR ranges that always connect directly, bypassing the proxy."
+msgstr "始终直连、不走代理的域名、IPv4 地址或 CIDR 网段。"
+
+msgid "PROXY Domain / IP"
+msgstr "代理域名 / IP"
+
+msgid "Domains, IPv4 addresses or CIDR ranges that always go through the proxy."
+msgstr "始终走代理的域名、IPv4 地址或 CIDR 网段。"

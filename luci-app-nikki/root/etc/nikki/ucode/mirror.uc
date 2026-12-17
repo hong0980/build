@@ -240,6 +240,25 @@ if (bc('url_enabled')) {
 	for (let j = sp; j < length(spare); j++) push(exprs, `del(${ppq(spare[j])})`);
 };
 
+const toRule = (d, target) => {
+	d = trim(d);
+	if (match(d, /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/))
+		return `IP-CIDR,${d},${target},no-resolve`;
+	return `DOMAIN-SUFFIX,${d},${target}`;
+};
+
+// const proxyDoms = uci_array(uci.get('nikki', 'proxy', 'proxy_domain'));
+// if (length(proxyDoms)) {
+// 	const proxyRules = map(proxyDoms, (d) => toRule(d, 'PROXY'));
+// 	push(exprs, `(.rules // []) as $cur | .rules = ${sprintf('%J', proxyRules)} + $cur`);
+// }
+
+const directDoms = uci_array(uci.get('nikki', 'proxy', 'direct_domain'));
+if (length(directDoms)) {
+	const directRules = map(directDoms, (d) => toRule(d, 'DIRECT'));
+	push(exprs, `(.rules // []) as $cur | .rules = ${sprintf('%J', directRules)} + $cur`);
+}
+
 push(exprs, `
 	(${gm('lazy')}     // "") as $l | (${gm('tolerance')}        // "") as $t |
 	(${gm('timeout')}  // "") as $o | (${qs(gm('urltest_url'))}  // "") as $u |
