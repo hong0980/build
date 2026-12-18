@@ -74,8 +74,7 @@ function attachFileEditorButton(o, resolveTarget) {
 
         if (!cfgvalue) btn.style.display = 'none';
         select.addEventListener('change', function (ev) {
-            const el = self.map.lookupOption('core_only', section_id)[0];
-            el?.getUIElement(section_id).setValue('0');
+            self.section.getUIElement(section_id, 'core_only').setValue('0');
             btn.style.display = this.value ? '' : 'none';
         });
         const browseBtn = E('button', {
@@ -257,7 +256,7 @@ function attachFileEditorButton(o, resolveTarget) {
         }, _('Get Remote Config'));
         node.classList.add('control-group');
         node.appendChild(btn);
-        if (option_index === 2) node.appendChild(browseBtn);
+        if (option_index == 2) node.appendChild(browseBtn);
         return node;
     };
 }
@@ -626,7 +625,7 @@ return view.extend({
 
         o = s.option(form.ListValue, 'mixin_file', _('Select mixin file'), _('Select files to add to mixin'));
         o.optional = true;
-        o.depends({ profile: 'subscription', '!contains': true });
+        // o.depends({ profile: 'subscription', '!contains': true });
         for (const p of mixinfiles) o.value(p.name, _('Mixin:') + p.name);
         attachFileEditorButton(o, (value) => {
             const mixinfile = mixinfiles.find(p => p.name === value);

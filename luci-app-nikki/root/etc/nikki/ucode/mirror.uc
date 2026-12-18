@@ -19,17 +19,6 @@ function addMirror(path, val) {
 	if (val && type(val) == 'string') push(exprs, `${path} = "${mirrorGithubUrl(val, target)}"`);
 };
 
-function pgs(k) {
-	return `(.type | test("^(fallback|load-balance|url-test|smart)$")) as ${k} |
-			(.type == "url-test") as ${k}t |
-			((select($u != "" and ${k})  | .url = $u | .["expected-status"] = 204) // .) |
-			((select($l != "" and ${k})  | .lazy =    ($l | (. == "1"))) // .) |
-			((select($o != "" and ${k})  | .timeout   = ($o | tonumber)) // .) |
-			((select($i != "" and ${k})  | .interval  = ($i | tonumber)) // .) |
-			((select($t != "" and ${k}t) | .tolerance = ($t | tonumber)) // .) |
-			((select($m != "" and ${k})  | .["max-failed-times"] = ($m | tonumber)) // .)`;
-};
-
 const core = gc('core');
 const ugbm = bc('uselightgbm');
 if (match(core, /smart/) && ugbm) {
@@ -265,6 +254,17 @@ if (length(directDoms)) {
 	const directRules = map(directDoms, (d) => toRule(d, 'DIRECT'));
 	push(exprs, `(.rules // []) as $cur | .rules = ${sprintf('%J', directRules)} + $cur`);
 }
+
+function pgs(k) {
+	return `(.type | test("^(fallback|load-balance|url-test|smart)$")) as ${k} |
+			(.type == "url-test") as ${k}t |
+			((select($u != "" and ${k})  | .url = $u | .["expected-status"] = 204) // .) |
+			((select($l != "" and ${k})  | .lazy =    ($l | (. == "1"))) // .) |
+			((select($o != "" and ${k})  | .timeout   = ($o | tonumber)) // .) |
+			((select($i != "" and ${k})  | .interval  = ($i | tonumber)) // .) |
+			((select($t != "" and ${k}t) | .tolerance = ($t | tonumber)) // .) |
+			((select($m != "" and ${k})  | .["max-failed-times"] = ($m | tonumber)) // .)`;
+};
 
 push(exprs, `
 	(${qs(gm('lazy'))}     // "") as $l | (${qs(gm('tolerance'))}        // "") as $t |

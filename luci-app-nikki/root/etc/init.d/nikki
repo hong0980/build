@@ -101,10 +101,11 @@ start_service() {
 			. as $item ireduce ({}; . * $item ) |
 			((select(env(explode)  == 0) | explode(.))        // .) |
 			((select(env(comments) == 0) | ... comments = "") // .) |
-			.rules        += (.nikki-rules // []) |
-			.proxies      += ((.nikki-proxies // []) + (.nikki-node // [])) |
-			.proxy-groups += (.nikki-proxy-groups // []) |
-			.proxies |= (reverse | unique_by(.name) | sort_by(.name)) |
+			.rules        =  ((.nikki-rules // []) + (.rules // [])) |
+			.proxies      =  (((.nikki-proxies // []) + (.nikki-node // [])) + (.proxies // [])) |
+			.proxy-groups =  ((.nikki-proxy-groups // []) + (.proxy-groups // [])) |
+			.proxies      |= (unique_by(.name) | sort_by(.name)) |
+			.proxy-groups |= unique_by(.name) |
 			del(.nikki-node, .nikki-proxies, .nikki-rules, .nikki-proxy-groups)
 		' "$temp_config" $mixin_extra_file - >/dev/null 2>&1
 
