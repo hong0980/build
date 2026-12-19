@@ -1,0 +1,7 @@
+#!/bin/sh
+# 接口热插拔自愈：wan/lan up 后重试应用限速规则
+
+[ "$INTERFACE" = "wan" ] || [ "$INTERFACE" = "lan" ] || [ "$DEVICE" = "pppoe-wan" ] || exit 0
+[ "$ACTION" = "ifup" ] || exit 0
+
+( /etc/init.d/myshaper reload ) &

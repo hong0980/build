@@ -1,0 +1,21 @@
+config global 'global'
+	option enabled '0'
+	option wan_dev 'pppoe-wan'
+	option lan_dev 'br-lan'
+	option total_down ''
+	option total_up ''
+	option sample_interval '3'
+
+config rule
+	option name '电视盒子'
+	option target_ip '192.168.1.100'
+	option down_rate '10mbit'
+	option up_rate '3mbit'
+	option enabled '1'
+
+config rule
+	option name '访客网段'
+	option target_ip '192.168.1.160/27'
+	option down_rate '5mbit'
+	option up_rate '1mbit'
+	option enabled '0'

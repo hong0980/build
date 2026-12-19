@@ -1,0 +1,96 @@
+#!/usr/bin/ucode
+'use strict';
+
+import { readfile, popen } from 'fs';
+import { cursor } from 'uci';
+
+const LOG_FILE = '/var/log/myshaper.log';
+const MARKS_FILE = '/tmp/myshaper-marks';
+const CLIENTS_FILE = '/tmp/myshaper-clients';   // monitor.sh 事件驱动写入: MAC|IP|host|online|ts
+
+function cmd_out(cmd) {
+	const proc = popen(cmd, 'r');
+	if (!proc)
+		return '';
+	const out = proc.read('all') || '';
+	proc.close();
+	return out;
+}
+
+function ok(cmd) {
+	return system(cmd) == 0;
+}
+
+const methods = {
+	status: {
+		call: function() {
+			const c = cursor();
+			const enabled = c.get('myshaper', 'global', 'enabled') == '1' ? 1 : 0;
+			const wan = c.get('myshaper', 'global', 'wan_dev') || 'pppoe-wan';
+			const lan = c.get('myshaper', 'global', 'lan_dev') || 'br-lan';
+			const tc_wan = ok(`tc qdisc show dev ${wan} 2>/dev/null | grep -q htb`);
+			const tc_lan = ok(`tc qdisc show dev ${lan} 2>/dev/null | grep -q htb`);
+			const nft_up = ok(`nft list table inet myshaper 2>/dev/null | grep -q mangle`);
+			const marks = readfile(MARKS_FILE);
+			const rules = marks ? length(split(trim(marks), '\n')) : 0;
+			return {
+				enabled: enabled,
+				active: (tc_wan && nft_up) ? 1 : 0,
+				tc_lan: tc_lan ? 1 : 0,
+				rules: rules,
+				wan: wan,
+				lan: lan
+			};
+		}
+	},
+	rates: {
+		call: function() {
+			const c = cursor();
+			const wan = c.get('myshaper', 'global', 'wan_dev') || 'pppoe-wan';
+			const lan = c.get('myshaper', 'global', 'lan_dev') || 'br-lan';
+			const rates = {};
+			const marks = readfile(MARKS_FILE) || '';
+			for (let line in split(trim(marks), '\n')) {
+				const parts = split(line, '|');
+				if (length(parts) != 2)
+					continue;
+				const name = parts[1];
+				const down = cmd_out(`tc -s class show dev ${wan} | awk -v id="1:${parts[0]}" '$0 ~ "class " id {f=1; next} f && /Sent bytes/ {print $3; exit}'`);
+				const up = cmd_out(`tc -s class show dev ${lan} | awk -v id="2:${parts[0]}" '$0 ~ "class " id {f=1; next} f && /Sent bytes/ {print $3; exit}'`);
+				rates[name] = {
+					down_bytes: int(trim(down)) > 0 ? int(trim(down)) : 0,
+					up_bytes: int(trim(up)) > 0 ? int(trim(up)) : 0
+				};
+			}
+			return rates;
+		}
+	},
+	clients: {
+		call: function() {
+			const arr = [];
+			const data = readfile(CLIENTS_FILE) || '';
+			for (let line in split(trim(data), '\n')) {
+				// 格式: MAC|IP|host|online|ts
+				const f = split(line, '|');
+				if (length(f) != 5)
+					continue;
+				push(arr, {
+					mac: f[0],
+					ip: f[1],
+					host: f[2],
+					online: f[3] == 'online' ? 1 : 0,
+					last_seen: int(f[4]) || 0
+				});
+			}
+			return { clients: arr };
+		}
+	},
+	log: {
+		call: function() {
+			const out = cmd_out(`tail -n 200 ${LOG_FILE} 2>/dev/null`);
+			return { log: out ? split(trim(out), '\n') : [] };
+		}
+	}
+};
+
+return { myshaper: methods };

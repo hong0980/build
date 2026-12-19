@@ -1,0 +1,14 @@
+{
+	"luci-app-myshaper": {
+		"description": "Myshaper bandwidth control",
+		"read": {
+			"uci": ["myshaper"],
+			"ubus": {
+				"myshaper": ["status", "rates", "clients", "log"]
+			}
+		},
+		"write": {
+			"uci": ["myshaper"]
+		}
+	}
+}

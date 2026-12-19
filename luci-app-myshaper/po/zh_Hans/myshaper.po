@@ -1,0 +1,185 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Device Bandwidth Manager"
+msgstr "设备限速管理器"
+
+msgid "Per-device bandwidth shaping based on nftables + tc. Note: Turbo ACC flow offloading must be disabled, otherwise shaping will not work."
+msgstr "基于 nftables + tc 的按设备带宽整形。注意：必须关闭 Turbo ACC 流量卸载，否则限速不生效。"
+
+msgid "General Settings"
+msgstr "基本设置"
+
+msgid "General"
+msgstr "常规"
+
+msgid "Total Bandwidth"
+msgstr "总带宽"
+
+msgid "Enable shaping"
+msgstr "启用限速"
+
+msgid "WAN device"
+msgstr "WAN 口设备"
+
+msgid "Select the bridge or physical interface for upstream traffic (for PPPoE pick the actual WAN interface)"
+msgstr "选择外网侧流量经过的网桥或物理接口（PPPoE 拨号选 WAN 口实际物理接口）"
+
+msgid "LAN device"
+msgstr "LAN 口设备"
+
+msgid "Select the bridge or physical interface for LAN-side traffic"
+msgstr "选择局域网侧流量经过的网桥或物理接口"
+
+msgid "Total download bandwidth"
+msgstr "总下载带宽"
+
+msgid "e.g. 90mbit. Recommended: 90%% of the measured rate; leave empty to shape per-device only"
+msgstr "例如 90mbit。建议填实测速率的 90%%，留空则只限单设备不限总量"
+
+msgid "Total upload bandwidth"
+msgstr "总上传带宽"
+
+msgid "e.g. 27mbit; leave empty as above"
+msgstr "例如 27mbit，留空同上"
+
+msgid "Shaping Rules"
+msgstr "限速规则"
+
+msgid "Each rule gets an independent bandwidth pipe. Choose either IP or MAC; when a MAC is set, upload is matched by MAC."
+msgstr "每条规则分配独立的带宽管道。IP 与 MAC 二选一，填 MAC 时上行按 MAC 匹配"
+
+msgid "Enabled"
+msgstr "启用"
+
+msgid "Device name"
+msgstr "设备名称"
+
+msgid "Target IP / CIDR"
+msgstr "目标 IP / 网段"
+
+msgid "A single IP (192.168.1.100) or a CIDR subnet (192.168.1.160/27)"
+msgstr "单个 IP（192.168.1.100）或 CIDR 网段（192.168.1.160/27）"
+
+msgid "Target MAC (optional)"
+msgstr "目标 MAC（可选）"
+
+msgid "Match upload traffic by MAC; pick a known device from the dropdown"
+msgstr "按 MAC 匹配上行流量，可从下拉列表选择已知设备"
+
+msgid "Download rate"
+msgstr "下载限速"
+
+msgid "Upload rate"
+msgstr "上传限速"
+
+msgid "tc syntax, e.g. 10mbit / 512kbit"
+msgstr "tc 语法，如 10mbit / 512kbit"
+
+msgid "This MAC is already bound by another rule; nft matching would conflict"
+msgstr "该 MAC 已被其他规则绑定，nft 匹配会冲突"
+
+msgid "IP is not inside the LAN subnet (%s.x)"
+msgstr "IP 不在 LAN 网段 (%s.x) 内"
+
+msgid "Subnet is outside the LAN range"
+msgstr "网段不在 LAN 范围内"
+
+msgid "This MAC is not in the device records; please verify the input (you can still save)"
+msgstr "该 MAC 未出现在设备记录中，请确认输入是否正确（仍可保存）"
+
+msgid "Online Device Monitor"
+msgstr "在线设备监控"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Live Rates (per rule, refresh every 5s)"
+msgstr "实时速率（按规则，每5秒刷新）"
+
+msgid "Clients"
+msgstr "客户端"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Enabled · Not active"
+msgstr "已启用·未生效"
+
+msgid "Disabled"
+msgstr "已停用"
+
+msgid "WAN / LAN"
+msgstr "WAN / LAN"
+
+msgid "Active rules"
+msgstr "活动规则数"
+
+msgid "No rule data yet (add and enable rules on the Shaping Rules page first)"
+msgstr "暂无规则数据（先在限速规则页添加并启用）"
+
+msgid "Rule"
+msgstr "规则"
+
+msgid "Total down"
+msgstr "累计下载"
+
+msgid "Total up"
+msgstr "累计上传"
+
+msgid "Live down"
+msgstr "实时下载"
+
+msgid "Live up"
+msgstr "实时上传"
+
+msgid "No client records yet (the dnsmasq hook has not fired yet; reconnect a device via DHCP)"
+msgstr "暂无客户端记录（dnsmasq 钩子尚未触发，设备重连一次 DHCP 即可）"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "IP"
+msgstr "IP"
+
+msgid "MAC"
+msgstr "MAC"
+
+msgid "Last seen"
+msgstr "最近活动"
+
+msgid "Online"
+msgstr "在线"
+
+msgid "Offline"
+msgstr "离线"
+
+msgid "Failed to read: "
+msgstr "读取失败："
+
+msgid "%d seconds ago"
+msgstr "%d 秒前"
+
+msgid "%d minutes ago"
+msgstr "%d 分钟前"
+
+msgid "%d hours ago"
+msgstr "%d 小时前"
+
+msgid "%d days ago"
+msgstr "%d 天前"
+
+msgid "Log"
+msgstr "运行日志"
+
+msgid "No log entries yet (records appear after the first rule apply)"
+msgstr "暂无日志（首次应用规则后会出现记录）"
+
+msgid "Auto refresh every 5 seconds. Shows rule hits and errors. Source: /var/log/myshaper.log"
+msgstr "每 5 秒自动刷新，显示限速规则命中与错误信息。来源：/var/log/myshaper.log"
+
+msgid "Refresh now"
+msgstr "立即刷新"

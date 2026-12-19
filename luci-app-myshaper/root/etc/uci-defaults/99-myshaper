@@ -1,0 +1,15 @@
+#!/bin/sh
+# 首次安装：注册 dnsmasq 钩子，启用 init.d 服务
+
+if ! grep -q "myshaper-monitor" /var/etc/dnsmasq.conf.* 2>/dev/null; then
+	uci -q batch <<-EOF
+		set dhcp.myshaper_hook=dhcp
+		set dhcp.myshaper_hook.dhcpscript='/usr/libexec/myshaper-monitor.sh'
+		commit dhcp
+	EOF
+	/etc/init.d/dnsmasq restart
+fi
+
+/etc/init.d/myshaper enable
+/etc/init.d/myshaper start
+exit 0

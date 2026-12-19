@@ -1,0 +1,210 @@
+#!/bin/sh /etc/rc.common
+# myshaper - nftables 打标 + tc HTB/fq_codel 整形
+
+START=99
+USE_PROCD=0
+
+MYSHAPER_TABLE="inet myshaper"
+LOCK_FILE="/var/run/myshaper.lock"
+LOG_FILE="/var/log/myshaper.log"
+LOG_MAX=200
+
+log() {
+	local ts
+	ts="$(date '+%Y-%m-%d %H:%M:%S')"
+	echo "[$ts] $*" >> "$LOG_FILE"
+	if [ "$(wc -l < "$LOG_FILE")" -gt "$LOG_MAX" ]; then
+		tail -n "$LOG_MAX" "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
+	fi
+}
+
+acquire_lock() {
+	exec 200>"$LOCK_FILE"
+	flock -n 200 || exit 0
+}
+
+read_config() {
+	ENABLED=$(uci -q get myshaper.global.enabled || echo 0)
+	WAN_DEV=$(uci -q get myshaper.global.wan_dev || echo "pppoe-wan")
+	LAN_DEV=$(uci -q get myshaper.global.lan_dev || echo "br-lan")
+	TOTAL_DOWN=$(uci -q get myshaper.global.total_down)
+	TOTAL_UP=$(uci -q get myshaper.global.total_up)
+}
+
+cleanup() {
+	nft delete table $MYSHAPER_TABLE 2>/dev/null
+	[ -n "$WAN_DEV" ] && tc qdisc del dev "$WAN_DEV" root 2>/dev/null
+	[ -n "$LAN_DEV" ] && tc qdisc del dev "$LAN_DEV" root 2>/dev/null
+	rm -f /tmp/myshaper-marks
+}
+
+add_rule() {
+	local cfg="$1"
+	local enabled name target_ip target_mac down_rate up_rate
+
+	config_get enabled "$cfg" enabled 0
+	[ "$enabled" = "1" ] || return 0
+
+	config_get name "$cfg" name "unnamed"
+	config_get target_ip "$cfg" target_ip
+	config_get target_mac "$cfg" target_mac
+	config_get down_rate "$cfg" down_rate "5mbit"
+	config_get up_rate "$cfg" up_rate "1mbit"
+
+	[ -z "$target_ip" ] && [ -z "$target_mac" ] && return 0
+
+	RULE_COUNT=$((RULE_COUNT + 1))
+	local mark=$((RULE_COUNT + 9))
+	[ $mark -gt 99 ] && { log "警告：规则超过 90 条上限，忽略: $name"; return 0; }
+
+	if [ -n "$target_mac" ]; then
+		# 上行：按 MAC 精确匹配
+		nft add rule $MYSHAPER_TABLE mangle \
+			iifname "$LAN_DEV" ether saddr "$target_mac" \
+			counter meta mark set $mark comment "\"$name\""
+
+		# 下行：从 dhcp.leases 反查该 MAC 当前 IP
+		local dip
+		dip=$(awk -v m="$(echo "$target_mac" | tr 'A-Z' 'a-z')" \
+			'tolower($2)==m {print $3; exit}' /tmp/dhcp.leases 2>/dev/null)
+		if [ -n "$dip" ]; then
+			nft add rule $MYSHAPER_TABLE mangle \
+				iifname "$WAN_DEV" ip daddr "$dip" \
+				counter meta mark set $mark comment "\"$name\""
+		else
+			log "警告: $name 的 MAC $target_mac 暂无IP，下行暂未打标（等DHCP）"
+		fi
+	else
+		# 按 IP/CIDR：上行+下行同一地址
+		nft add rule $MYSHAPER_TABLE mangle \
+			iifname "$LAN_DEV" ip saddr "$target_ip" \
+			counter meta mark set $mark comment "\"$name\""
+		nft add rule $MYSHAPER_TABLE mangle \
+			iifname "$WAN_DEV" ip daddr "$target_ip" \
+			counter meta mark set $mark comment "\"$name\""
+	fi
+
+	# 下载管道（WAN 侧）
+	tc class add dev "$WAN_DEV" parent 1:1 classid 1:$mark \
+		htb rate "$down_rate" ceil "$down_rate" burst 32k prio 1
+	tc qdisc add dev "$WAN_DEV" parent 1:$mark handle $((mark+100)): fq_codel limit 1024
+	tc filter add dev "$WAN_DEV" parent 1: protocol ip prio 1 \
+		handle $mark fw flowid 1:$mark
+
+	# 上传管道（LAN 侧）
+	tc class add dev "$LAN_DEV" parent 2:1 classid 2:$mark \
+		htb rate "$up_rate" ceil "$up_rate" burst 16k prio 1
+	tc qdisc add dev "$LAN_DEV" parent 2:$mark handle $((mark+200)): fq_codel limit 1024
+	tc filter add dev "$LAN_DEV" parent 2: protocol ip prio 1 \
+		handle $mark fw flowid 2:$mark
+
+	echo "$mark|$name" >> /tmp/myshaper-marks
+}
+
+do_apply() {
+	acquire_lock
+	read_config
+
+	for cmd in nft tc; do
+		command -v $cmd >/dev/null 2>&1 || { log "错误：缺少 $cmd 命令"; return 1; }
+	done
+
+	if [ "$(uci -q get firewall.@defaults[0].flow_offloading)" = "1" ]; then
+		log "警告：Turbo ACC 流量卸载已开启，限速可能不生效！"
+	fi
+
+	if ! ip link show dev "$LAN_DEV" >/dev/null 2>&1; then
+		log "警告：接口 $LAN_DEV 不存在，跳过应用（等待 hotplug）"
+		return 1
+	fi
+
+	cleanup
+
+	[ "$ENABLED" = "1" ] || { log "限速未启用"; return 0; }
+
+	# nft 打标表
+	nft add table $MYSHAPER_TABLE
+	nft add chain $MYSHAPER_TABLE mangle \
+		'{ type filter hook prerouting priority -150; policy accept; }'
+
+	# 下载树（WAN）
+	tc qdisc add dev "$WAN_DEV" root handle 1: htb default 99
+	if [ -n "$TOTAL_DOWN" ]; then
+		tc class add dev "$WAN_DEV" parent 1: classid 1:1 htb rate "$TOTAL_DOWN" ceil "$TOTAL_DOWN"
+	else
+		tc class add dev "$WAN_DEV" parent 1: classid 1:1 htb rate 1gbit ceil 1gbit
+	fi
+	# 兜底类：未打标流量 ≈ 不限速
+	tc class add dev "$WAN_DEV" parent 1:1 classid 1:99 \
+		htb rate "${TOTAL_DOWN:-1gbit}" ceil "${TOTAL_DOWN:-1gbit}"
+
+	# 上传树（LAN）
+	tc qdisc add dev "$LAN_DEV" root handle 2: htb default 99
+	if [ -n "$TOTAL_UP" ]; then
+		tc class add dev "$LAN_DEV" parent 2: classid 2:1 htb rate "$TOTAL_UP" ceil "$TOTAL_UP"
+	else
+		tc class add dev "$LAN_DEV" parent 2: classid 2:1 htb rate 1gbit ceil 1gbit
+	fi
+	tc class add dev "$LAN_DEV" parent 2:1 classid 2:99 \
+		htb rate "${TOTAL_UP:-1gbit}" ceil "${TOTAL_UP:-1gbit}"
+
+	config_load myshaper
+	RULE_COUNT=0
+	config_foreach add_rule rule
+
+	log "已应用 $RULE_COUNT 条限速规则 (wan=$WAN_DEV lan=$LAN_DEV)"
+	return 0
+}
+
+start() {
+	do_apply
+}
+
+restart() {
+	do_apply
+}
+
+reload() {
+	do_apply
+}
+
+stop() {
+	acquire_lock
+	read_config
+	cleanup
+	log "限速规则已清除"
+}
+
+ensure_dnsmasq_hook() {
+	uci -q get dhcp.myshaper_hook >/dev/null && return 0
+	uci -q batch <<-EOF
+		set dhcp.myshaper_hook=dhcp
+		set dhcp.myshaper_hook.dhcpscript='/usr/libexec/myshaper-monitor.sh'
+		commit dhcp
+	EOF
+	log "已自动注册 dnsmasq DHCP 钩子"
+	/etc/init.d/dnsmasq restart 2>/dev/null
+}
+
+boot() {
+	ensure_dnsmasq_hook
+	read_config
+	log "myshaper 已注册，等待接口 up 事件"
+}
+
+EXTRA_COMMANDS="status"
+EXTRA_HELP="	status	查看 nft/tc 当前状态"
+
+status() {
+	read_config
+	echo "=== 启用状态: $ENABLED ==="
+	echo ""
+	echo "=== nft 规则 ==="
+	nft list table $MYSHAPER_TABLE 2>/dev/null || echo "(无)"
+	echo ""
+	echo "=== tc 类 (WAN: $WAN_DEV) ==="
+	tc -s class show dev "$WAN_DEV" 2>/dev/null || echo "(无)"
+	echo ""
+	echo "=== tc 类 (LAN: $LAN_DEV) ==="
+	tc -s class show dev "$LAN_DEV" 2>/dev/null || echo "(无)"
+}

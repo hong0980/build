@@ -1,0 +1,43 @@
+{
+	"admin/network/myshaper": {
+		"title": "设备限速",
+		"order": 10,
+		"action": { "type": "firstchild" },
+		"depends": {
+			"acl": [ "luci-app-myshaper" ]
+		}
+	},
+	"admin/network/myshaper/page": {
+		"title": "限速规则",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "myshaper/page"
+		},
+		"depends": {
+			"acl": [ "luci-app-myshaper" ]
+		}
+	},
+	"admin/network/myshaper/devices": {
+		"title": "在线设备监控",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "myshaper/devices"
+		},
+		"depends": {
+			"acl": [ "luci-app-myshaper" ]
+		}
+	},
+	"admin/network/myshaper/log": {
+		"title": "运行日志",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "myshaper/log"
+		},
+		"depends": {
+			"acl": [ "luci-app-myshaper" ]
+		}
+	}
+}
