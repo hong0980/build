@@ -3,8 +3,6 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-app-myshaper
 PKG_VERSION:=1.0.0
 PKG_RELEASE:=1
-PKG_MAINTAINER:=you <you@example.com>
-PKG_LICENSE:=Apache-2.0
 
 LUCI_TITLE:=Per-device bandwidth shaper (nft mark + tc HTB/fq_codel)
 LUCI_DEPENDS:=+luci-base +rpcd +rpcd-mod-file +nftables \
@@ -31,6 +29,6 @@ define Package/$(PKG_NAME)/install
 		$(1)/usr/share/rpcd/ucode/myshaper
 endef
 
-include $(TOPDIR)/luci.mk
+include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature
