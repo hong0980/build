@@ -2027,17 +2027,29 @@ msgstr "规则提供者"
 msgid "Upgrade Core"
 msgstr "升级核心"
 
+msgid "Custom Domain"
+msgstr "自定义域名"
+
+msgid "Record Type"
+msgstr "记录类型"
+
+msgid "Domain"
+msgstr "域名"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Please enter a domain name"
+msgstr "请输入域名"
+
 msgid "Upgrade UI"
 msgstr "升级面板"
 
-msgid "Update Geo (Config)"
-msgstr "更新 Geo 数据库（配置）"
+msgid "Update Geo"
+msgstr "更新 Geo 数据库"
 
 msgid "Reload Config"
 msgstr "重载配置"
-
-msgid "Update Geo (Upgrade)"
-msgstr "更新 Geo 数据库（升级）"
 
 msgid "Unknown API: %s"
 msgstr "未知 API: %s"
@@ -2356,9 +2368,6 @@ msgstr "校验"
 
 msgid "GitHub Mirror Test"
 msgstr "GitHub 镜像测试"
-
-msgid "Custom"
-msgstr "自定义"
 
 msgid "No mirrors to test"
 msgstr "没有可测试的镜像"
@@ -2806,3 +2815,18 @@ msgstr "代理域名 / IP"
 
 msgid "Domains, IPv4 addresses or CIDR ranges that always go through the proxy."
 msgstr "始终走代理的域名、IPv4 地址或 CIDR 网段。"
+
+msgid "URLTest Preset"
+msgstr "URLTest 预设"
+
+msgid "Balanced"
+msgstr "均衡"
+
+msgid "Fast"
+msgstr "快速"
+
+msgid "Stable"
+msgstr "稳定"
+
+msgid "Eager"
+msgstr "主动测速"

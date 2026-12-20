@@ -42,7 +42,7 @@ const urltest_presets = {
         lazy: '1',
         max_failed_times: '5'
     },
-    always_ready: {
+    eager: {
         urltest_url: 'https://www.gstatic.com/generate_204',
         tolerance: '50',
         interval: '300',
@@ -394,7 +394,7 @@ return view.extend({
         o.value('balanced', _('Balanced'));
         o.value('fast', _('Fast'));
         o.value('stable', _('Stable'));
-        o.value('always_ready', _('Always Ready'));
+        o.value('eager', _('Eager'));
         o.value('unmodified', _('Unmodified'));
         o.value('custom', _('Custom'));
         o.cfgvalue = function(section_id) {

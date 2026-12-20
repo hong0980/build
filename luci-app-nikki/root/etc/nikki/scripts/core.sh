@@ -72,7 +72,7 @@ _try_download() {
 }
 
 build_converter_url() {
-	local sub_url="$1" base sep flag valconverter_url converter_template \
+	local sub_url="$1" base sep flag val converter_url converter_template \
 		  converter_group converter_filename converter_include converter_exclude \
 		  converter_rename converter_emoji converter_udp converter_tfo converter_tls13 \
 		  converter_scv converter_sort converter_fdn converter_expand converter_new_name \

@@ -166,7 +166,7 @@ return view.extend({
         o = s.taboption('log_config', form.HiddenValue, 'mihomo_running');
         o.write = function () {};
         o.cfgvalue = function () {
-            return nikki.status('nikki').then((r) => r);
+            return nikki.status('nikki').then(r => r);
         };
 
         const mihomoAPIs = {
@@ -178,16 +178,15 @@ return view.extend({
             f: { label: _('Rule Providers'),         method: 'GET',  path: '/providers/rules' },
             g: { label: _('Proxy Providers'),        method: 'GET',  path: '/providers/proxies' },
             h: { label: _('Connections (Snapshot)'), method: 'GET',  path: '/connections' },
-            i: { label: _('DNS Query'),              method: 'GET',  path: '/dns/query', query: 'name=google.com&type=A' },
+            i: { label: _('DNS Query'),              method: 'GET',  path: '/dns/query' },
             j: { label: _('Flush FakeIP Cache'),     method: 'POST', path: '/cache/fakeip/flush' },
             k: { label: _('Flush DNS Cache'),        method: 'POST', path: '/cache/dns/flush' },
             l: { label: _('Reload Config'),          method: 'PUT',  path: '/configs', query: 'force=true', body: '{"path":"","payload":""}' },
             m: { label: _('Upgrade UI'),             method: 'POST', path: '/upgrade/ui' },
-            n: { label: _('Update Geo (Upgrade)'),   method: 'POST', path: '/upgrade/geo', body: '{"path":"","payload":""}' },
-            o: { label: _('Update Geo (Config)'),    method: 'POST', path: '/configs/geo', body: '{"path":"","payload":""}' },
-            p: { label: _('Upgrade Core'),           method: 'POST', path: '/upgrade', query: 'force=true', body: '{"path":"","payload":""}' },
-            q: { label: _('Restart Core'),           method: 'POST', path: '/restart', body: '{"path":"","payload":""}' },
-            r: { label: _('restart rpcd') },
+            n: { label: _('Update Geo'),             method: 'POST', path: '/configs/geo' },
+            o: { label: _('Upgrade Core'),           method: 'POST', path: '/upgrade' },
+            p: { label: _('Restart Core'),           method: 'POST', path: '/restart' },
+            q: { label: _('restart rpcd') },
         };
 
         o = s.taboption('log_config', form.ListValue, '_api', _('Mihomo API'));
@@ -203,11 +202,21 @@ return view.extend({
                     const value = s.formvalue(section_id, '_api');
                     let { label, method, path, body = '', query = '' } = mihomoAPIs[value];
 
-                    if (value === 'r') {
+                    if (value === 'q') {
                         ui.addNotification(null, E('p', _('rpcd is restarting, page will refresh in 3 seconds...')), 'info');
                         nikki.service('rpcd', 'restart');
                         setTimeout(function () { window.location.reload(); }, 3000);
                         return;
+                    }
+
+                    if (value === 'i') {
+                        const name = s.formvalue(section_id, '_dns_name') === 'custom'
+                            ? (s.formvalue(section_id, '_dns_custom') || '').trim()
+                            : s.formvalue(section_id, '_dns_name');
+                        const type = s.formvalue(section_id, '_dns_type');
+                        if (!name)
+                            return ui.addNotification(null, E('p', _('Please enter a domain name')), 'error');
+                        query = `name=${encodeURIComponent(name)}&type=${type}`;
                     }
 
                     if (/^(PUT|POST|DELETE)$/.test(method))
@@ -216,7 +225,7 @@ return view.extend({
                     const content = E('div', { class: 'cbi-section', style: 'padding:0;' }, [
                         E('div', { style: 'margin-bottom:8px;padding:0 4px;' }, [
                             E('strong', {}, _('Method: ')), E('span', {}, method), E('span', {}, ' | '),
-                            E('strong', {}, _('Path: ')), E('span', {}, path)
+                            E('strong', {}, _('Path: ')), E('span', {}, query ? `${path}?${query}` : path)
                         ]),
                         E('p'),
                         E('div', { class: 'spinning', style: 'text-align:center;padding:40px 0;' }, _('Loading...'))
@@ -255,13 +264,9 @@ return view.extend({
                         content.querySelector('div.spinning')?.remove();
 
                         let text = '';
-                        if (data == null) {
-                            text = _('No data returned (HTTP %s)').format(status);
-                        } else if (typeof data === 'string') {
-                            text = data;
-                        } else {
-                            text = JSON.stringify(data, null, 2);
-                        }
+                        if (data == null) text = _('No data returned (HTTP %s)').format(status);
+                        else if (typeof data === 'string') text = data;
+                        else text = JSON.stringify(data, null, 2);
 
                         if (typeof data === 'string' || data == null) {
                             content.appendChild(E('pre', {
@@ -284,6 +289,29 @@ return view.extend({
             node.appendChild(btn);
             return node;
         };
+
+        o = s.taboption('log_config', form.ListValue, '_dns_name', _('Domain'));
+        o.depends({ mihomo_running: 'true', _api: 'i' });
+        o.write = () => {};
+        o.value('google.com', 'google.com');
+        o.value('www.baidu.com', 'www.baidu.com');
+        o.value('localhost', 'localhost');
+        o.value('custom', _('Custom'));
+        o.default = 'google.com';
+
+        o = s.taboption('log_config', form.Value, '_dns_custom', _('Custom Domain'));
+        o.depends({ mihomo_running: 'true', _api: 'i', _dns_name: 'custom' });
+        o.write = () => {};
+        o.datatype = 'hostname';
+        o.placeholder = 'example.com';
+
+        o = s.taboption('log_config', form.ListValue, '_dns_type', _('Record Type'));
+        o.depends({ mihomo_running: 'true', _api: 'i' });
+        o.write = () => {};
+        o.value('A', 'A');
+        o.value('AAAA', 'AAAA');
+        o.value('HTTPS', 'HTTPS');
+        o.default = 'A';
 
         o = s.taboption('log_config', form.Button, '_do', _('Debug Log'));
         o.inputstyle = 'action';
