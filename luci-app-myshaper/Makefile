@@ -12,22 +12,6 @@ define Package/$(PKG_NAME)/conffiles
 /etc/config/myshaper
 endef
 
-define Package/$(PKG_NAME)/install
-	$(CP) ./root/* $(1)/
-
-	chmod 755 \
-		$(1)/etc/init.d/myshaper \
-		$(1)/etc/hotplug.d/iface/99-myshaper \
-		$(1)/etc/uci-defaults/99-myshaper \
-		$(1)/usr/libexec/myshaper-monitor.sh
-
-	chmod 644 \
-		$(1)/etc/config/myshaper \
-		$(1)/usr/share/luci/menu.d/luci-app-myshaper.json \
-		$(1)/usr/share/rpcd/acl.d/luci-app-myshaper.json \
-		$(1)/usr/share/rpcd/ucode/myshaper
-endef
-
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature

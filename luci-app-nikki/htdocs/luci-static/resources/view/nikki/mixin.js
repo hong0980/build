@@ -17,6 +17,80 @@ const callTestMirror = L.rpc.declare({
 
 const RULE_TYPES = /^(RULE-SET|DOMAIN|DOMAIN-SUFFIX|DOMAIN-WILDCARD|DOMAIN-KEYWORD|DOMAIN-REGEX|IP-CIDR|DST-PORT|PROCESS-NAME|GEOSITE|GEOIP|MATCH)$/i;
 
+const urltest_presets = {
+    balanced: {
+        urltest_url: 'https://www.gstatic.com/generate_204',
+        tolerance: '50',
+        interval: '300',
+        timeout: '5000',
+        lazy: '1',
+        max_failed_times: '5'
+    },
+    fast: {
+        urltest_url: 'https://www.gstatic.com/generate_204',
+        tolerance: '50',
+        interval: '180',
+        timeout: '3000',
+        lazy: '0',
+        max_failed_times: '3'
+    },
+    stable: {
+        urltest_url: 'https://www.gstatic.com/generate_204',
+        tolerance: '100',
+        interval: '600',
+        timeout: '5000',
+        lazy: '1',
+        max_failed_times: '5'
+    },
+    always_ready: {
+        urltest_url: 'https://www.gstatic.com/generate_204',
+        tolerance: '50',
+        interval: '300',
+        timeout: '5000',
+        lazy: '0',
+        max_failed_times: '5'
+    },
+    unmodified: {
+        urltest_url: '',
+        tolerance: '',
+        interval: '',
+        timeout: '',
+        lazy: '',
+        max_failed_times: ''
+    }
+};
+
+const GeoValue = form.Value.extend({
+    renderWidget: function (section_id) {
+        const filename = this.filename;
+        const btn = E('button', {
+            'class': 'btn cbi-button-action',
+            'click': ui.createHandlerFn(this, function (ev) {
+                btn.textContent = _('Downloading...');
+                return nikki.download_file({
+                    url: this.formvalue(section_id) || this.keylist[0],
+                    path: '/etc/nikki/run', filename: filename, task_id: section_id
+                }).then(() =>
+                    ui.addTimeLimitedNotification(null, E('p', _('%s download successful').format(filename)), 3000)
+                ).catch(err =>
+                    ui.addNotification(null, E('p', _('Download failed: %s').format(err.message || err)), 'error')
+                ).finally(() => btn.textContent = _('Download'));
+            })
+        }, _('Download'));
+
+        return E('div', { class: 'control-group' }, [
+            form.Value.prototype.renderWidget.apply(this, arguments), btn,
+            E('button', {
+                class: 'btn cbi-button-positive',
+                click: ui.createHandlerFn(this, ev =>
+                    ui.uploadFile('/etc/nikki/run/' + filename)
+                        .then(() => ui.addTimeLimitedNotification(null, E('p', _('Upload successful')), 3000))
+                        .catch(err => ui.addNotification(null, E('p', err.message), 'error')))
+            }, _('Upload'))
+        ]);
+    }
+});
+
 function normalizePath(path) {
     if (!path) return path;
 
@@ -202,87 +276,60 @@ return view.extend({
             }, _('Edit'));
             const vbtn = E('button', {
                 'class': 'btn cbi-button-action',
-                'click': ui.createHandlerFn(this, function (ev) {
+                'click': ui.createHandlerFn(this, function () {
                     const testUrl = 'https://raw.githubusercontent.com/MetaCubeX/mihomo/HEAD/README.md';
-                    const style = 'margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee;';
-                    const resultBox = E('div', {
-                        style: 'width:100%;height:320px;overflow-y:auto;font-family:Consolas, monospace;font-size:12px;line-height:1.5;border:1px solid #ddd;border-radius:4px;padding:8px;background:#fafafa;'
-                    });
-                    const progressBar = E('div', { style: 'margin-bottom:8px;font-size:13px;color:#666;' }, _('Testing...'));
+                    const resultBox = E('div', { style: 'width:100%;height:320px;overflow-y:auto;font-family:Consolas,monospace;background:#fafafa;' });
+                    const progressBar = E('div', { style: 'margin-bottom:8px;color:#666;' }, _('Testing...'));
 
                     ui.showModal(_('GitHub Mirror Test'), [
-                        E('div', {}, [progressBar, resultBox]),
+                        E('div', [progressBar, resultBox]),
                         E('div', { class: 'right' }, [
                             E('button', { class: 'btn cbi-button-negative', click: ui.hideModal }, _('Dismiss'))
-                        ]),
+                        ])
                     ], 'cbi-modal');
 
-                    const options = [];
-                    const mirrorOpt = this.section.getOption('github_mirror');
+                    const options = (this.keylist || [])
+                        .map((val, i) => ({ value: val, text: this.vallist?.[i] || val }))
+                        .filter(o => o.value && o.value !== '-');
 
-                    if (mirrorOpt.keylist && mirrorOpt.vallist) {
-                        for (let i = 0; i < mirrorOpt.keylist.length; i++) {
-                            const val = mirrorOpt.keylist[i];
-                            if (!val || val === '' || val === '-') continue;
-                            options.push({ value: val, text: mirrorOpt.vallist[i] || val });
-                        }
-                    }
-
-                    const currentVal = mirrorOpt.formvalue(section_id);
-                    if (currentVal && currentVal !== '' && currentVal !== '-') {
-                        if (!options.some(opt => opt.value === currentVal))
-                            options.unshift({ value: currentVal, text: `${_('Custom')}: ${currentVal}` });
-                    }
+                    const currentVal = this.formvalue(section_id);
+                    if (currentVal && currentVal !== '-' && !options.some(o => o.value === currentVal))
+                        options.unshift({ value: currentVal, text: `${_('Custom')}: ${currentVal}` });
 
                     if (!options.length)
                         return progressBar.textContent = _('No mirrors to test');
 
-                    let idx = 0;
-
-                    function appendResult(node) {
+                    const append = node => {
                         resultBox.appendChild(node);
                         resultBox.scrollTop = resultBox.scrollHeight;
-                    }
+                    };
 
-                    function errResult(opt, msg) {
-                        return E('div', { style: style }, [
-                            E('span', { style: 'color:red;font-weight:600;' }, `${idx} ✗ ${opt.text}`), E('br'),
-                            E('span', { style: 'color:red;' }, msg || _('failed'))
-                        ]);
-                    }
+                    const row = (title, color, ...rest) => E('div', { style: 'margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #eee;' }, [
+                        E('span', { style: `color:${color};font-weight:600;` }, title), ...rest
+                    ]);
 
-                    function testNext() {
-                        if (idx >= options.length) {
-                            progressBar.innerHTML = '';
-                            progressBar.appendChild(E('span', { style: 'color:#28a745;font-weight:600;' }, `✓ ${_('Done')}`));
-                            return;
-                        }
+                    const errRow = (i, opt, msg) => row(`${i + 1} ✗ ${opt.text}`, 'red',
+                        E('br'), E('span', { style: 'color:#1e1e1e;font-size:11px;' },
+                            `${opt.value.replace(/\/$/, '')}/${testUrl}`));
 
-                        progressBar.textContent = `${_('Testing ')} ${idx} / ${options.length}`;
-                        const opt = options[idx++];
+                    return options.reduce((chain, opt, i) => chain.then(() => {
+                        progressBar.textContent = `${_('Testing')} ${i + 1} / ${options.length}`;
 
-                        callTestMirror(testUrl, opt.value).then(function (res) {
-                            if (res.status === 'ok') {
-                                appendResult(E('div', { style: style }, [
-                                    E('span', { style: 'color:green;font-weight:600;' }, `${idx} ✓ ${opt.text}`), ' ',
-                                    E('span', { style: 'color:green;' }, `HTTP ${res.httpcode}  ${res.elapsed_ms}ms`), E('br'),
-                                    E('span', { style: 'color:#1e1e1e;font-size:11px;' }, res.url)
-                                ]));
-                            } else if (res.status === 'skip') {
-                                appendResult(E('div', { style: style }, [
-                                    E('span', { style: 'color:#888;' }, `- ${opt.text}  (skip)`)
-                                ]));
-                            } else {
-                                appendResult(errResult(opt, res.message));
-                            }
-                        }).catch(function (err) {
-                            appendResult(errResult(opt, err.message || _('timeout')));
-                        }).finally(function () { testNext(); });
-                    }
-                    testNext();
+                        return callTestMirror(testUrl, opt.value).then(res => {
+                            if (res.status === 'ok')
+                                append(row(`${i + 1} ✓ ${opt.text}`, 'green',
+                                    E('span', { style: 'color:green;' }, ` HTTP ${res.httpcode}  ${res.elapsed_ms}ms`),
+                                    E('br'),
+                                    E('span', { style: 'color:#1e1e1e;font-size:11px;' }, res.url)));
+                            else if (res.status === 'skip') append(row(`- ${opt.text}  (skip)`, '#888'));
+                            else append(errRow(i, opt, res.message));
+                        }).catch(err => append(errRow(i, opt, err.message || _('timeout'))));
+                    }), Promise.resolve()).then(() => {
+                        progressBar.replaceChildren(
+                            E('span', { style: 'color:#28a745;font-weight:600;' }, `✓ ${_('Done')}`));
+                    });
                 })
             }, _('verify'));
-
             return E('div', { class: 'control-group' }, [node, btn, vbtn]);
         };
 
@@ -343,51 +390,59 @@ return view.extend({
         o.datatype = 'uinteger';
         o.placeholder = _('Unmodified');
 
-        o = s.taboption("general", form.Value, "urltest_url", _("URL-Test Address Modify"), _("Batch override the test URL for all url-test / fallback / load-balance groups and provider health checks. Leave empty to keep the original setting."));
+        o = s.taboption("general", form.ListValue, 'urltest_preset', _('URLTest Preset'));
+        o.value('balanced', _('Balanced'));
+        o.value('fast', _('Fast'));
+        o.value('stable', _('Stable'));
+        o.value('always_ready', _('Always Ready'));
+        o.value('unmodified', _('Unmodified'));
+        o.value('custom', _('Custom'));
+        o.cfgvalue = function(section_id) {
+            for (let key in urltest_presets) {
+                const preset = urltest_presets[key];
+                const matched = Object.keys(preset).every(function(field) {
+                    return (s.cfgvalue(section_id, field) || '') === preset[field];
+                });
+                if (matched) return key;
+            }
+            return 'custom';
+        };
+        o.onchange = function(ev, section_id, value) {
+            const preset = urltest_presets[value];
+            if (!preset) return;
+            Object.keys(preset).forEach(function(field) {
+                s.getUIElement(section_id, field).setValue(preset[field] || '');
+            });
+        };
+        o.write = o.remove = function() {};
+
+        o = s.taboption("general", form.Value, "urltest_url", _("URL-Test Address Modify"));
         o.placeholder = _('Unmodified');
         o.value("https://www.gstatic.com/generate_204", _("Google (Gstatic)"));
         o.value("https://cp.cloudflare.com/generate_204", _("Cloudflare (HTTPS)"));
         o.value("https://www.google.com/generate_204", _("Google"));
         o.value("https://captive.apple.com/generate_204", _("Apple"));
 
-        o = s.taboption("general", form.Value, "tolerance", _("URL-Test Group Tolerance"), _("Delay difference (ms) tolerated before switching to a faster node. Only applies to url-test groups. Higher values reduce switching frequency but respond slower to real improvements."));
+        o = s.taboption("general", form.Value, "tolerance", _("URL-Test Group Tolerance"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
-        o.value("50", _("50 ms (sensitive)"));
-        o.value("100", _("100 ms (default)"));
-        o.value("150", _("150 ms (stable)"));
-        o.value("200", _("200 ms (very stable)"));
 
-        o = s.taboption("general", form.Value, "interval", _("URL-Test Interval Modify"), _("How often (seconds) each group and provider health check re-tests node latency."));
+        o = s.taboption("general", form.Value, "interval", _("URL-Test Interval Modify"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
-        o.value("180", _("180 s (3 min, frequent)"));
-        o.value("300", _("300 s (5 min, default)"));
-        o.value("600", _("600 s (10 min, relaxed)"));
 
-        o = s.taboption("general", form.Value, "timeout", _("URL-Test Timeout Modify"), _("Maximum time (ms) to wait for a test response before marking it a failure. Applies to groups and provider health checks."));
+        o = s.taboption("general", form.Value, "timeout", _("URL-Test Timeout Modify"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
-        o.value("2000", _("2000 ms (default)"));
-        o.value("3000", _("3000 ms (lenient)"));
-        o.value("5000", _("5000 ms (high-latency network)"));
 
-        o = s.taboption("general", form.ListValue, "lazy", _("URL-Test Lazy Mode"), _("When enabled, groups and provider health checks only test when in use instead of testing on a fixed interval, saving resources. Disable to keep testing in the background."));
-        o.value("", _('Unmodified'));
+        o = s.taboption("general", form.ListValue, "lazy", _("URL-Test Lazy Mode"));
+        o.value('', _('Unmodified'));
         o.value('1', _('Enable'));
         o.value('0', _('Disable'));
 
-        o = s.taboption("general", form.Value, "max_failed_times", _("URL-Test Max Failed Times"), _("Consecutive failed tests before a node is marked unavailable. Does not apply to provider health checks."));
+        o = s.taboption("general", form.Value, "max_failed_times", _("URL-Test Max Failed Times"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
-        o.value("3", _("3 (default)"));
-        o.value("5", _("5 (tolerant)"));
-        o.value("10", _("10 (very tolerant)"));
-
-        // o = s.taboption("general", form.ListValue, "unified_delay", _("Unified Delay"), _("Calculate latency using a consistent method across protocols, excluding connection setup time. Recommended together with Tolerance for more accurate comparisons."));
-        // o.value("", _('Unmodified'));
-        // o.value('1', _('Enable'));
-        // o.value('0', _('Disable'));
 
         o = s.taboption('external_control', form.Value, 'ui_path', _('UI Path'));
         o.placeholder = _('Unmodified');
@@ -399,10 +454,9 @@ return view.extend({
         o.placeholder = _('Unmodified');
         nikki.ui_array.forEach(([url, name]) => o.value(url, name));
         o.onchange = function (ev, section_id, value) {
-            var lEl = s.getUIElement(section_id, 'ui_name');
+            const lEl = s.getUIElement(section_id, 'ui_name');
             if (!lEl) return;
-
-            var matched = nikki.ui_array.find(([url]) => url === value);
+            const matched = nikki.ui_array.find(([url]) => url === value);
             lEl.setValue(matched ? matched[1] : '');
         };
 
@@ -1172,28 +1226,31 @@ return view.extend({
         o.value('standard', _('Standard Loader'));
         o.value('memconservative', _('Memory Conservative Loader'));
 
-        o = s.taboption('geox', form.Value, 'geosite_url', _('GeoSite Url'));
+        o = s.taboption('geox', GeoValue, 'geosite_url', _('GeoSite Url'));
+        o.filename = 'GeoSite.dat';
         o.placeholder = _('Unmodified');
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat', _('Loyalsoldier'));
 
-        o = s.taboption('geox', form.Value, 'geoip_mmdb_url', _('GeoIP(MMDB) Url'));
+        o = s.taboption('geox', GeoValue, 'geoip_mmdb_url', _('GeoIP(MMDB) Url'));
+        o.filename = 'geoip.metadb';
         o.placeholder = _('Unmodified');
-        o.depends('geoip_format', /^(|mmdb)$/);
+        // o.depends('geoip_format', /^(|mmdb)$/);
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.metadb', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/geoip@release/Country-without-asn.mmdb', _('Loyalsoldier'));
 
-        o = s.taboption('geox', form.Value, 'geoip_dat_url', _('GeoIP(DAT) Url'));
+        o = s.taboption('geox', GeoValue, 'geoip_dat_url', _('GeoIP(DAT) Url'));
+        o.filename = 'GeoIP.dat';
         o.placeholder = _('Unmodified');
-        o.depends('geoip_format', /^(|dat)$/);
+        // o.depends('geoip_format', /^(|dat)$/);
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geoip.dat', _('Loyalsoldier'));
 
-        o = s.taboption('geox', form.Value, 'geoip_asn_url', _('GeoIP(ASN) Url'));
+        o = s.taboption('geox', GeoValue, 'geoip_asn_url', _('GeoIP(ASN) Url'));
+        o.filename = 'ASN.mmdb';
         o.placeholder = _('Unmodified');
         o.value('https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/GeoLite2-ASN.mmdb', _('MetaCubeX-Version'));
         o.value('https://testingcf.jsdelivr.net/gh/Loyalsoldier/geoip@release/GeoLite2-ASN.mmdb', _('Loyalsoldier'));
-        // GeoIP.dat GeoSite.dat geoip.metadb ASN.mmdb
 
         o = s.taboption('geox', form.ListValue, 'geox_auto_update', _('GeoX Auto Update'));
         o.optional = true;

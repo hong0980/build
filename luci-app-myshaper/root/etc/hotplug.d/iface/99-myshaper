@@ -1,7 +1,15 @@
 #!/bin/sh
-# 接口热插拔自愈：wan/lan up 后重试应用限速规则
+# 接口热插拔自愈：wan/lan up 后重载 myshaper
 
-[ "$INTERFACE" = "wan" ] || [ "$INTERFACE" = "lan" ] || [ "$DEVICE" = "pppoe-wan" ] || exit 0
 [ "$ACTION" = "ifup" ] || exit 0
 
+case "$INTERFACE" in
+	wan|lan)
+		;;
+	*)
+		[ "$DEVICE" = "pppoe-wan" ] || exit 0
+		;;
+esac
+
+logger -t myshaper-hotplug "action=$ACTION interface=$INTERFACE device=${DEVICE:-unknown}，reload myshaper"
 ( /etc/init.d/myshaper reload ) &

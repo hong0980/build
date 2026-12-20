@@ -251,24 +251,7 @@ _Download() {
 	local progress_file="/tmp/dl_${task_id}.progress"
 	local ret mirrored_url; mirrored_url=$(mirror_url "$url")
 
-	if command -v wget >/dev/null 2>&1; then
-		wget -T 15 --user-agent="$UA" -O "$output" "$mirrored_url" >>"$log_file" 2>&1 &
-		local pid=$!
-		(
-			while kill -0 $pid 2>/dev/null; do
-				local pct=$(tail -c 500 "$log_file" 2>/dev/null | tr '\r' '\n' | sed -n 's/.*[[:space:]]\([0-9]\{1,3\}\)%.*/\1/p' | tail -1)
-				[ -n "$pct" ] && echo "$pct" > "$progress_file"
-				sleep 1
-			done
-			echo "100" > "$progress_file" 2>/dev/null
-		) &
-		wait $pid
-		ret=$?
-	# elif command -v axel >/dev/null 2>&1; then
-	# 	rm -f "${output}.st" "${output}"
-	# 	axel -p -T 15 -U "$UA" -o "$output" "$mirrored_url" >"$progress_file" 2>>"$log_file"
-	# 	ret=$?
-	else
+	if command -v curl >/dev/null 2>&1; then
 		curl -SsL --connect-timeout 15 --max-time 300 --retry 3 --retry-delay 2 \
 			-A "$UA" -o "$output" "$mirrored_url" 2>>"$log_file" &
 		local pid=$!
@@ -287,6 +270,23 @@ _Download() {
 				echo "100" > "$progress_file" 2>/dev/null
 			) &
 		fi
+		wait $pid
+		ret=$?
+	# elif command -v axel >/dev/null 2>&1; then
+	# 	rm -f "${output}.st" "${output}"
+	# 	axel -p -T 15 -U "$UA" -o "$output" "$mirrored_url" >"$progress_file" 2>>"$log_file"
+	# 	ret=$?
+	else
+		wget -T 15 --user-agent="$UA" -O "$output" "$mirrored_url" >>"$log_file" 2>&1 &
+		local pid=$!
+		(
+			while kill -0 $pid 2>/dev/null; do
+				local pct=$(tail -c 500 "$log_file" 2>/dev/null | tr '\r' '\n' | sed -n 's/.*[[:space:]]\([0-9]\{1,3\}\)%.*/\1/p' | tail -1)
+				[ -n "$pct" ] && echo "$pct" > "$progress_file"
+				sleep 1
+			done
+			echo "100" > "$progress_file" 2>/dev/null
+		) &
 		wait $pid
 		ret=$?
 	fi
