@@ -1,0 +1,42 @@
+#!/bin/sh
+
+while true; do
+	proto=$(uci -q get mesh_node.main.batadv_proto)
+	proto=${proto:-bat0}
+
+	if [ "$(uci -q get mesh_node.main.use_batadv)" != "1" ] || \
+	   [ "$(uci -q get mesh_node.main.wan_proto)" != "bridge" ]; then
+		batctl meshif "$proto" gw off >/dev/null 2>&1
+		[ -e "/sys/class/net/br-lan/brif/$proto" ] || ip link set "$proto" master br-lan
+		sleep 5
+		continue
+	fi
+
+	wired=0
+	for p in /sys/class/net/br-lan/brif/*; do
+		n=$(basename "$p")
+		case "$n" in
+			lan*|wan|eth*)
+				[ "$(cat "/sys/class/net/$n/operstate" 2>/dev/null)" = "up" ] && { wired=1; break; }
+				;;
+		esac
+	done
+
+	attach=1
+	if [ "$wired" = "1" ]; then
+		batctl meshif "$proto" gw server >/dev/null 2>&1
+		own=$(batctl meshif "$proto" hj | jsonfilter -e '@[0].hard_address')
+		gw_neigh=$(batctl meshif "$proto" gwj | jsonfilter -e '@[*].orig_address' | sort | head -1)
+		[ -n "$gw_neigh" ] && [ "$own" \> "$gw_neigh" ] && attach=0
+	else
+		batctl meshif "$proto" gw off >/dev/null 2>&1
+	fi
+
+	if [ "$attach" = "1" ]; then
+		[ -e "/sys/class/net/$proto/master" ] || ip link set "$proto" master br-lan
+	else
+		[ -e "/sys/class/net/$proto/master" ] && ip link set "$proto" nomaster
+	fi
+
+	sleep 5
+done

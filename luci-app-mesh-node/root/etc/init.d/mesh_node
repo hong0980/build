@@ -297,7 +297,7 @@ start_service() {
 
 	config_load mesh_node
 	config_get_bool enabled main enabled 0
-	[ "$enabled" -eq 0 ] && return 0
+	[ "$enabled" = 1 ] || return 0
 	config_get band_mode     main band_mode         '0'
 	config_get batadv_proto  main batadv_proto      ''
 	config_get batadv_hardif main batadv_hardif     ''
@@ -321,6 +321,11 @@ start_service() {
 	do_mesh11sd && mesh11sd_changed=1
 	do_usteer   && usteer_changed=1
 	uci -q commit
+
+	procd_open_instance wired_priority
+	procd_set_param command /usr/libexec/mesh-node-wired-priority
+	procd_set_param respawn
+	procd_close_instance
 
 	[ "$wireless_changed" = 1 ] && { wifi reload; sleep 3; }
 	[ "$network_changed"  = 1 ] && { /etc/init.d/network restart; sleep 3; }
@@ -347,11 +352,6 @@ start_service() {
 	}
 }
 
-reload_service() {
-	stop
-	start
-}
-
 service_triggers() {
-	procd_add_reload_trigger "mesh_node"
+	procd_add_reload_trigger mesh_node
 }
