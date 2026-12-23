@@ -349,5 +349,5 @@ start_service() {
 }
 
 service_triggers() {
-	procd_add_reload_trigger mesh_node
+	procd_add_reload_trigger "mesh_node"
 }
