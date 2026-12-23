@@ -1011,14 +1011,14 @@ return view.extend({
 			'boot', 'bootcount', 'bridger', 'cron', 'done', 'dropbear', 'fstab', 'gpio_switch',
 			'led', 'log', 'mesh_node', 'network', 'openssl', 'packet_steering',
 			'radius', 'rpcd', 'sysctl', 'sysfixtime', 'sysntpd', 'system', 'ttyd',
-			'ubihealthd', 'ucitrack', 'uhttpd', 'umount', 'urandom_seed', 'urngd', 'wpad'
+			'ubihealthd', 'ucitrack', 'uhttpd', 'umount', 'urandom_seed', 'urngd', 'usteer', 'wpad'
 		]);
 		fs.list('/etc/init.d').then(function (entries) {
 			entries.filter(function (e) { return e.name[0] !== '.' && !PROTECTED.has(e.name); })
 				.map(function (e) { return e.name; }).sort()
 				.forEach(function (name) { o.value(name, name); });
 		});
-		o.default = 'arpbind dnsmasq firewall miniupnpd odhcpd';
+		// o.default = 'arpbind dnsmasq firewall miniupnpd odhcpd';
 
 		var origParse = m.parse.bind(m);
 		m.parse = function () {
