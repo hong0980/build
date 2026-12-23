@@ -49,14 +49,6 @@ const urltest_presets = {
         timeout: '5000',
         lazy: '0',
         max_failed_times: '5'
-    },
-    unmodified: {
-        urltest_url: '',
-        tolerance: '',
-        interval: '',
-        timeout: '',
-        lazy: '',
-        max_failed_times: ''
     }
 };
 
@@ -391,11 +383,11 @@ return view.extend({
         o.placeholder = _('Unmodified');
 
         o = s.taboption("general", form.ListValue, 'urltest_preset', _('URLTest Preset'));
+        o.value('unmodified', _('Unmodified'));
         o.value('balanced', _('Balanced'));
         o.value('fast', _('Fast'));
         o.value('stable', _('Stable'));
         o.value('eager', _('Eager'));
-        o.value('unmodified', _('Unmodified'));
         o.value('custom', _('Custom'));
         o.cfgvalue = function(section_id) {
             for (let key in urltest_presets) {
@@ -422,27 +414,33 @@ return view.extend({
         o.value("https://cp.cloudflare.com/generate_204", _("Cloudflare (HTTPS)"));
         o.value("https://www.google.com/generate_204", _("Google"));
         o.value("https://captive.apple.com/generate_204", _("Apple"));
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption("general", form.Value, "tolerance", _("URL-Test Group Tolerance"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption("general", form.Value, "interval", _("URL-Test Interval Modify"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption("general", form.Value, "timeout", _("URL-Test Timeout Modify"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption("general", form.ListValue, "lazy", _("URL-Test Lazy Mode"));
         o.value('', _('Unmodified'));
         o.value('1', _('Enable'));
         o.value('0', _('Disable'));
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption("general", form.Value, "max_failed_times", _("URL-Test Max Failed Times"));
         o.placeholder = _('Unmodified');
         o.datatype = 'uinteger';
+        o.depends({urltest_preset: 'unmodified', '!reverse': true });
 
         o = s.taboption('external_control', form.Value, 'ui_path', _('UI Path'));
         o.placeholder = _('Unmodified');
