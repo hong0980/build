@@ -171,14 +171,14 @@ return view.extend({
 		o.value('2', _('Info'));
 		o.value('3', _('Debug'));
 		o.default = '3';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'checkinterval', _('Check Interval (s)'),
 			_('How often the daemon dynamically checks and updates the mesh configuration. Default: 10.'));
 		o.datatype = 'uinteger';
 		o.placeholder = '10';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'loop_interval_delta', _('Loop Interval Delta (s)'),
 			_('Added to the check interval while a portal is answering, and on a portal node. '
@@ -187,7 +187,7 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.placeholder = '20';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'interface_timeout', _('Interface Timeout (s)'),
 			_('Seconds to wait for a wireless interface to become ready. '
@@ -195,7 +195,7 @@ return view.extend({
 		o.datatype = 'min(10)';
 		o.placeholder = '10';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		/* ── Auto Config ── */
 		o = s.option(form.ListValue, 'auto_config', _('Auto Config'),
@@ -215,14 +215,14 @@ return view.extend({
 			_('Hashed to generate the actual mesh network ID. <b>Must match on all nodes.</b> Default: --__'));
 		o.placeholder = '--__';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.Value, 'auto_mesh_key', _('Mesh Encryption Key Seed'),
 			_('SHA256-hashed to produce the mesh encryption key. <b>Must match on all nodes.</b>'));
 		o.password = true;
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.ListValue, 'auto_mesh_band', _('Mesh Band'),
@@ -234,14 +234,14 @@ return view.extend({
 		o.value('6g',   _('6 GHz'));
 		o.value('60g',  _('60 GHz'));
 		o.default = '2g40';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.Value, 'mesh_phy_index', _('Force Radio Index'),
 			_('Leave empty for auto-selection. Only needed on devices with multiple radios on the same band (e.g. enter 2 to force phy2).'));
 		o.datatype = 'uinteger';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.ListValue, 'mesh_multi_interfaces', _('Multiple Mesh Interfaces'),
@@ -249,7 +249,7 @@ return view.extend({
 		o.value('disabled', _('Disabled'));
 		o.value('enabled',  _('Enabled'));
 		o.default = 'disabled';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.Value, 'auto_mesh_network', _('Mesh Firewall Zone'),
@@ -257,7 +257,7 @@ return view.extend({
 			+ 'May differ per node. Default: lan.'));
 		o.placeholder = 'lan';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.validate = function(section_id, value) {
 			if (value === 'wan' || value === 'wan6')
 				return _('The wan and wan6 zones are not valid for the mesh network.');
@@ -269,7 +269,7 @@ return view.extend({
 			_('Overrides the country code in the wireless config (e.g. CN, US, DE). Defaults to DFS-ETSI if not set.'));
 		o.datatype = 'maxlength(2)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.validate = function(section_id, value) {
 			if (value && !/^[A-Za-z]{2}$/.test(value))
 				return _('Enter a two letter country code.');
@@ -282,7 +282,7 @@ return view.extend({
 		o.placeholder = '11s';
 		o.datatype = 'maxlength(4)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.validate = function(section_id, value) {
 			if (value && !/^[A-Za-z0-9]+$/.test(value))
 				return _('Use alphanumeric characters only, maximum 4.');
@@ -303,7 +303,7 @@ return view.extend({
 		o.value('5', _('Trunk Peer Node (TPN)'),
 			_('Special peer node:<br/>• WAN port is VXLAN endpoint<br/>• Compatible with mode 0/1/4 portals'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.Value, 'portal_detect_threshold', _('Portal Detect Watchdog'),
@@ -312,7 +312,7 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.placeholder = '5';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.ListValue, 'portal_channel', _('Portal Channel (2.4 GHz only)'),
@@ -322,7 +322,7 @@ return view.extend({
 		for (var ch = 1; ch <= 13; ch++)
 			o.value(String(ch), _('Channel ') + ch);
 		o.default = 'default';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAutoMode(o, ['0']);
 
 		o = s.option(form.Value, 'channel_tracking_checkinterval',
@@ -332,14 +332,14 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.placeholder = _('auto');
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		o = s.option(form.Flag, 'portal_use_default_ipv4', _('Use Default IPv4 Address'),
 			_('When enabled, the portal node uses the IPv4 address from /etc/config/network. '
 			+ 'When disabled, the subnet is auto-calculated from the label MAC address.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAutoMode(o, ['0', '1']);
 
 		o = s.option(form.Value, 'mesh_metric_threshold', _('Portal Selection Hysteresis'),
@@ -347,7 +347,7 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.placeholder = '50';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depAuto(o);
 
 		/* ── CPE only ── */
@@ -357,7 +357,7 @@ return view.extend({
 		o.value('prefix_delegation', _('Prefix Delegation'));
 		o.value('relay',             _('Relay'));
 		o.default = 'nat66';
-		o.rmempty = true;
+		o.rmempty = false;
 		depAutoMode(o, ['3']);
 
 		/* ── Access Point (Gate) ── */
@@ -367,20 +367,21 @@ return view.extend({
 		o.value('1', _('Enabled on all radios'));
 		o.value('2', _('Enabled only on radios not shared with mesh'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'mesh_gate_base_ssid', _('AP SSID'),
 			_('Base SSID for the access point. Max 22 chars with suffix enabled, 30 without. '
 			+ 'Leave empty to use the SSID from wireless config.'));
 		o.datatype = 'maxlength(30)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depGate(o);
 
 		o = s.option(form.Flag, 'ssid_suffix_enable', _('SSID Suffix'),
 			_('Append the last 4 digits of the mesh interface MAC to the SSID to distinguish nodes.'));
-		o.default = '1';
-		o.rmempty = true;
+		o.default = o.enabled = '1';
+		o.rmempty = false;
+		o.retain = true;
 		depGate(o);
 
 		o = s.option(form.RichListValue, 'mesh_gate_encryption', _('AP Encryption'));
@@ -390,7 +391,7 @@ return view.extend({
 		o.value('3', _('WPA2 PSK'));
 		o.value('4', _('OWE — Opportunistic Wireless Encryption'));
 		o.default = '4';
-		o.rmempty = true;
+		o.rmempty = false;
 		depGate(o);
 
 		o = s.option(form.Value, 'mesh_gate_key', _('AP Password'),
@@ -398,34 +399,33 @@ return view.extend({
 		o.password = true;
 		o.datatype = 'minlength(8)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		depGateKey(o, 'mesh_gate_encryption');
 
-		/* ── Path & Performance ── */
 		o = s.option(form.Value, 'mesh_path_cost', _('Mesh Interface Cost'),
 			_('Interface cost of the mesh network. Range 0–65534, 0 disables path cost setting. Default: 65525.'));
 		o.datatype = 'range(0,65534)';
 		o.placeholder = '65525';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'mesh_node_mobility_level', _('Node Mobility Level'),
 			_('Higher levels support faster relative movement between nodes at the cost of more backhaul overhead. Default: 2.'));
-		o.value('0', _('0 — Stationary (not recommended)'));
-		o.value('1', _('1 — HWMP RTS, AQL, rapid path convergence'));
-		o.value('2', _('2 — Up to 1.5 m/s relative velocity (default)'));
-		o.value('3', _('3 — Higher mobility'));
-		o.value('4', _('4 — Higher mobility'));
-		o.value('5', _('5 — Higher mobility'));
-		o.value('6', _('6 — PA / voice optimised (push-to-talk)'));
+		o.value('0', _('Stationary (not recommended)'));
+		o.value('1', _('HWMP RTS, AQL, rapid path convergence'));
+		o.value('2', _('Up to 1.5 m/s relative velocity (default)'));
+		o.value('3', _('Higher mobility'));
+		o.value('4', _('Higher mobility'));
+		o.value('5', _('Higher mobility'));
+		o.value('6', _('PA / voice optimised (push-to-talk)'));
 		o.default = '2';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'mesh_path_stabilisation', _('Path Stabilisation'),
 			_('Prevents path flapping caused by multipath signal-strength jitter. '
 			+ 'Usually not needed when the mobility level is above 0. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'reactive_path_stabilisation_threshold',
 			_('Reactive Path Stabilisation Threshold'),
@@ -434,17 +434,17 @@ return view.extend({
 		o.datatype = 'min(1)';
 		o.placeholder = '5';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'mesh_mac_forced_forwarding', _('MAC Forced Forwarding'),
 			_('Enable MAC forced forwarding on the mesh interface. Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'gateway_proxy_arp', _('Gateway Proxy ARP'),
 			_('Enable proxy ARP on the gateway bridge interface. Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'mesh_leechmode_enable', _('Leech Mode'),
 			_('Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. '
@@ -452,7 +452,7 @@ return view.extend({
 			+ 'Valid only with mobility level 0 and not on a portal node; in Auto Detect mode it has no effect '
 			+ 'while the node is acting as portal.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends({ 'mesh_node_mobility_level': '0', 'auto_config': '0' });
 		['1', '3', '5'].forEach(function(mode) {
 			o.depends({ 'mesh_node_mobility_level': '0', 'auto_config': '1', 'portal_detect': mode });
@@ -464,13 +464,13 @@ return view.extend({
 			+ 'Leave empty for driver/wireless default.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'use_default_beacon_interval', _('Force Beacon Interval 100'),
 			_('Force beacon interval 100 on the mesh radio instead of deriving it from the mobility level. '
 			+ 'Some drivers fail if the beacon interval is changed. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'mesh_dtim_period', _('Mesh DTIM Period'),
 			_('Discovery timeout in ms for path discovery attempts. '
@@ -478,13 +478,13 @@ return view.extend({
 		o.datatype = 'uinteger';
 		o.placeholder = '2';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'swconfig_mac_skip', _('Skip swconfig MAC Walk'),
 			_('On swconfig targets, leave bridge and port MAC addresses unchanged. '
 			+ 'DSA and switchless boards do not use this option. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		/* ── VXLAN Tunnel ── */
 		o = s.option(form.Flag, 'vtun_enable', _('Enable VXLAN Tunnel'),
@@ -492,14 +492,14 @@ return view.extend({
 			+ 'Requires <b>ip-full</b> and <b>vxlan</b> packages; ignored otherwise. '
 			+ 'Enabled by default when those packages are installed.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'tun_id', _('Tunnel ID'),
 			_('VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit). Default: 69.'));
 		o.datatype = 'range(1,16777216)';
 		o.placeholder = '69';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Value, 'vtun_ip', _('VXLAN Tunnel IPv4 Gateway'),
@@ -507,7 +507,7 @@ return view.extend({
 			+ 'Active only when this node becomes a portal (mode 0 or 1). Default: auto-generated.'));
 		o.datatype = 'ip4addr';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Value, 'vtun_mask', _('VXLAN Tunnel Subnet Mask'),
@@ -516,7 +516,7 @@ return view.extend({
 		o.datatype = 'ip4addr';
 		o.placeholder = '255.255.255.0';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Value, 'vtun_path_cost', _('VXLAN Interface Cost'),
@@ -524,7 +524,7 @@ return view.extend({
 		o.datatype = 'range(0,65534)';
 		o.placeholder = '65525';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Value, 'vtun_base_ssid', _('VXLAN AP SSID'),
@@ -532,7 +532,7 @@ return view.extend({
 		o.datatype = 'maxlength(30)';
 		o.placeholder = 'VTunnel';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.RichListValue, 'vtun_gate_encryption', _('VXLAN AP Encryption'),
@@ -543,7 +543,7 @@ return view.extend({
 		o.value('3', _('WPA2 PSK'));
 		o.value('4', _('OWE — Opportunistic Wireless Encryption'));
 		o.default = '4';
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Value, 'vtun_gate_key', _('VXLAN AP Password'),
@@ -551,7 +551,7 @@ return view.extend({
 		o.password = true;
 		o.datatype = 'minlength(8)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		['1', '2', '3'].forEach(function(enc) {
 			o.depends({ 'vtun_enable': '1', 'vtun_gate_encryption': enc });
 		});
@@ -560,7 +560,7 @@ return view.extend({
 			_('Block forwarding between the mesh/lan zone and the vxlan zone. '
 			+ 'VXLAN clients can then only reach the portal uplink, not the mesh LAN. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		o = s.option(form.Flag, 'move_ethernet_to_vxlan_bridge',
@@ -568,20 +568,20 @@ return view.extend({
 			_('Move physical LAN ethernet ports onto the vxlan trunk bridge. '
 			+ 'Not used in CPE mode. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('vtun_enable', '1');
 
 		/* ── Watchdog & Error Handling ── */
 		o = s.option(form.Flag, 'reboot_on_error', _('Reboot on Error'),
 			_('Reboot the node when the watchdog detects IPv4 communication failure with the portal. Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'stop_on_error', _('Stop on Error (overrides Reboot on Error)'),
 			_('When the watchdog detects a portal communication failure, the daemon goes idle instead of rebooting. '
 			+ 'Useful for nodes without a reset button. Takes priority over Reboot on Error.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'watchdog_nonvolatile_log',
 			_('Watchdog Non-volatile Log (debug only)'),
@@ -589,26 +589,26 @@ return view.extend({
 			+ 'Leaving this enabled long-term may cause irreparable flash wear and consume storage. '
 			+ '<b>Disable immediately after debugging.</b>'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		/* ── AP Monitor Daemon ── */
 		o = s.option(form.Flag, 'apmond_enable', _('Enable AP Monitor (apmond)'),
 			_('Collects AP interface data from this node and sends it to the portal. '
 			+ 'Requires uhttpd and px5g-mbedtls (or luci-ssl) packages. Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'apmond_cgi_dir', _('apmond CGI Directory'),
 			_('Path for apmond CGI scripts when this node becomes a portal. Default: /www/cgi-bin.'));
 		o.placeholder = '/www/cgi-bin';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('apmond_enable', '1');
 
 		o = s.option(form.Flag, 'apmon_verbose_debug_enable', _('apmon Verbose Debug Log'),
 			_('Enable verbose apmon debug logging, readable with the mesh11sd read_log command. Default: disabled.'));
 		o.default = '0';
-		o.rmempty = true;
+		o.rmempty = false;
 		o.depends('apmond_enable', '1');
 
 		/* ── Logging ── */
@@ -617,14 +617,14 @@ return view.extend({
 			+ 'Do not use system flash, it will cause premature flash failure. Default: /tmp.'));
 		o.placeholder = '/tmp';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Value, 'max_log_entries', _('Max Log Entries'),
 			_('Number of rolling log entries kept, shown by the read_log command. Default: 500.'));
 		o.datatype = 'uinteger';
 		o.placeholder = '500';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'odhcpd_log_level', _('odhcpd Log Level'),
 			_('Log level for monitoring IPv6 DHCP/RA. Default: Error.'));
@@ -637,7 +637,7 @@ return view.extend({
 		o.value('6', _('Info'));
 		o.value('7', _('Debug'));
 		o.default = '3';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.ListValue, 'wpad_debuglevel', _('wpad Debug Level'),
 			_('wpa_supplicant verbosity via the wpad init script. Default: Warning.'));
@@ -648,7 +648,7 @@ return view.extend({
 		o.value('4', _('Debug'));
 		o.value('5', _('Excessive'));
 		o.default = '2';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		/* ── LED & Misc ── */
 		o = s.option(form.Value, 'mesh_backhaul_led', _('Mesh Backhaul LED'),
@@ -657,20 +657,20 @@ return view.extend({
 			+ 'Default: auto (uses power/system LED).'));
 		o.placeholder = 'auto';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'manage_opennds_startup', _('Manage openNDS Startup'),
 			_('If openNDS is installed, mesh11sd manages its startup and synchronises nft rulesets. '
 			+ 'Disabling may cause crash loops because the openNDS gateway interface may not be ready in time. '
 			+ 'Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		o = s.option(form.Flag, 'connect_show_all', _('Connect: Show All Nodes'),
 			_('When listing nodes with mesh11sd connect, also include reachable island meshes. '
 			+ 'When disabled, only nodes in this contiguous mesh are listed. Default: enabled.'));
 		o.default = '1';
-		o.rmempty = true;
+		o.rmempty = false;
 
 		/* ── mesh_params ── */
 		s = m.section(form.NamedSection, 'mesh_params');
@@ -681,14 +681,14 @@ return view.extend({
 			_('Minimum signal strength required to establish a peer link. Range: -100 to 0. Default: -63.'));
 		o.datatype = 'range(-100,0)';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.placeholder = '-63';
 
 		o = s.option(form.Value, 'mesh_max_peer_links', _('Max Peer Links'),
 			_('Maximum number of peer links allowed per node. Default: 16.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
-		o.rmempty = true;
+		o.rmempty = false;
 		o.placeholder = '16';
 
 		return m.render();

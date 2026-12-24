@@ -1,6 +1,12 @@
 #!/bin/sh
 
-/etc/init.d/mesh11sd stop    2>/dev/null || true
-/etc/init.d/mesh11sd disable 2>/dev/null || true
-rm -f /tmp/luci-*
+if ! grep -sq 'procd_add_reload_trigger' /etc/init.d/mesh11sd; then
+	cat >> /etc/init.d/mesh11sd <<-'EOF'
+	service_triggers() {
+	    procd_add_reload_trigger "mesh11sd"
+	}
+	EOF
+fi
+
+rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/*
 exit 0
