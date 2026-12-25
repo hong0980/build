@@ -53,7 +53,7 @@ function showMeshModal(title, text) {
 		'line-height:1.5;white-space:pre;overflow-x:auto;overflow-y:auto;max-height:70vh;' +
 		'box-sizing:border-box;padding:10px;min-height:calc(1.5em * 10 + 20px);';
 
-	var dlg = ui.showModal(_(title), [
+	var dlg = ui.showModal(title, [
 		E('pre', { style: PRE_STYLE }, text),
 		E('div', { 'class': 'right' }, [
 			E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))

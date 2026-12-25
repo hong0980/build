@@ -5,17 +5,35 @@ msgstr ""
 msgid "Mesh Node Setup"
 msgstr "Mesh 节点设置"
 
+msgid "Close"
+msgstr "关闭"
+
 msgid "AP + Mesh Deployment"
 msgstr "AP + Mesh 部署"
 
 msgid "Quickly create a Mesh. <span style='color: red;'><b>All mesh child nodes must be exactly identical.</b></span>"
 msgstr "快捷的建立 Mesh。<span style='color: red;'><b>所有 Mesh 子节点必须完全一致</b></span>"
 
+msgid "Network"
+msgstr "网络"
+
+msgid "Wireless"
+msgstr "无线"
+
 msgid "Mesh Backhaul"
 msgstr "Mesh 回程"
 
+msgid "mesh11sd Settings"
+msgstr "mesh11sd 设置"
+
+msgid "batadv Settings"
+msgstr "batadv 设置"
+
 msgid "Other"
 msgstr "其他"
+
+msgid "Enable"
+msgstr "启用"
 
 msgid "Network Mode"
 msgstr "网络模式"
@@ -26,8 +44,11 @@ msgstr "WAN 协议"
 msgid "Bridge to LAN"
 msgstr "桥接至 LAN"
 
-msgid "DHCP client"
-msgstr "DHCP 客户端"
+msgid "PPPoE"
+msgstr "PPPoE"
+
+msgid "Default"
+msgstr "默认"
 
 msgid "PPPoE Username"
 msgstr "PPPoE 用户名"
@@ -38,11 +59,11 @@ msgstr "PPPoE 密码"
 msgid "LAN Mode"
 msgstr "LAN 模式"
 
+msgid "DHCP client"
+msgstr "DHCP 客户端"
+
 msgid "Static address"
 msgstr "静态地址"
-
-msgid "Default"
-msgstr "默认"
 
 msgid "Node Static IP"
 msgstr "节点静态 IP"
@@ -56,11 +77,17 @@ msgstr "网关 / DNS"
 msgid "Upstream router IP, used as the default gateway and DNS server for this node"
 msgstr "上游路由器 IP，用作本节点的默认网关和 DNS 服务器"
 
-msgid "Dual-band Merge"
-msgstr "多频合一"
+msgid "Backhaul Mode"
+msgstr "回程模式"
 
-msgid "Enabled: one SSID/password applied to both 2.4 GHz and 5 GHz %s radios."
-msgstr "启用后，2.4 GHz 和 5 GHz %s 共用同一 SSID 和密码。"
+msgid "Wireless + Wired"
+msgstr "无线 + 有线"
+
+msgid "Wired Only"
+msgstr "有线"
+
+msgid "mesh11sd"
+msgstr "mesh11sd"
 
 msgid "Enable usteer Smart Steering"
 msgstr "启用 usteer 智能频段导向"
@@ -68,77 +95,8 @@ msgstr "启用 usteer 智能频段导向"
 msgid "Uses usteer to steer clients to the best radio for optimal performance."
 msgstr "使用 usteer 将客户端引导至最佳无线频段以获得最优性能。"
 
-msgid "Must exactly match the main router SSID to enable seamless roaming"
-msgstr "所有路由器 SSID 完全一致，以实现无缝漫游"
-
-msgid "%s WiFi Password"
-msgstr "%s WiFi 密码"
-
-msgid "Encryption: psk2+ccmp (WPA2). Minimum 8 characters."
-msgstr "加密方式：psk2+ccmp（WPA2），最少 8 个字符。"
-
-msgid "WiFi Password"
-msgstr "WiFi 密码"
-
-msgid "Mesh Backhaul Band"
-msgstr "Mesh 回程频段"
-
-msgid "Select the radio band used for the 802.11s mesh backhaul link. <b>Must match on all nodes.</b>"
-msgstr "选择用于 802.11s Mesh 回程链路的无线频段。<b>必须与所有节点一致。</b>"
-
-msgid "recommended, best throughput"
-msgstr "推荐，吞吐量最高"
-
-msgid "longer range, lower throughput"
-msgstr "覆盖范围更广，吞吐量较低"
-
-msgid "All bands"
-msgstr "全频段"
-
-msgid "all radios participate in the mesh"
-msgstr "所有无线频段均参与 Mesh"
-
-msgid "Backhaul Mode"
-msgstr "回程模式"
-
-msgid "Wired Only"
-msgstr "有线"
-
-msgid "Wireless"
-msgstr "无线"
-
-msgid "Wireless + Wired"
-msgstr "无线 + 有线"
-
-msgid "Mesh Password"
-msgstr "Mesh 密码"
-
-msgid "Mesh Status"
-msgstr "Mesh 状态"
-
-msgid "View Mesh Status"
-msgstr "查看 Mesh 状态"
-
-msgid "No active mesh interface found."
-msgstr "未找到活跃的 Mesh 接口。"
-
-msgid "(No neighbor nodes connected)"
-msgstr "（当前无邻居节点连接）"
-
-msgid "(No mesh paths established)"
-msgstr "（尚未建立 Mesh 转发路径）"
-
-msgid "Mesh Interface"
-msgstr "Mesh 接口"
-
-msgid "FORWARDING PATH DUMP (mpath)"
-msgstr "转发路径信息（mpath）"
-
-msgid "Execution failed: %s"
-msgstr "执行失败：%s"
-
-msgid "mesh11sd Status"
-msgstr "mesh11sd 状态"
+msgid "Usteer Status"
+msgstr "Usteer 状态"
 
 msgid "Running"
 msgstr "运行中"
@@ -146,840 +104,17 @@ msgstr "运行中"
 msgid "Stopped"
 msgstr "未运行"
 
-msgid "Hostname"
-msgstr "主机名"
+msgid "Dual-band Merge"
+msgstr "多频合一"
 
-msgid "Disabled Services"
-msgstr "禁用的服务"
-
-msgid "Services selected here will be stopped and disabled on save"
-msgstr "此处勾选的服务将在保存时被停止并禁止开机自启"
-
-msgid "Bridge + DHCP (AP/Mesh node: WAN bridged to LAN, IP assigned by upstream router)"
-msgstr "桥接 + DHCP（AP/Mesh 节点：WAN 桥接至 LAN，IP 由上游路由器分配）"
-
-msgid "Bridge + Static IP"
-msgstr "桥接 + 静态 IP"
-
-msgid "PPPoE + Default"
-msgstr "PPPoE + 默认"
-
-msgid "DHCP WAN + Default"
-msgstr "DHCP WAN + 默认"
-
-msgid "Custom"
-msgstr "自定义"
-
-msgid "AP/Mesh node: WAN bridged to LAN, IP assigned by upstream router"
-msgstr "AP/Mesh 节点：WAN 桥接至 LAN，IP 由上游路由器分配"
-
-msgid "AP/Mesh node: WAN bridged to LAN, fixed node IP"
-msgstr "AP/Mesh 节点：WAN 桥接至 LAN，固定节点 IP"
-
-msgid "Gateway: dial-up on this device, LAN managed by system"
-msgstr "网关：本机拨号，LAN 由系统管理"
-
-msgid "Gateway: WAN via DHCP, LAN managed by system"
-msgstr "网关：WAN 通过 DHCP 获取 IP，LAN 由系统管理"
-
-msgid "configure WAN and LAN manually"
-msgstr "手动配置 WAN 和 LAN"
-
-# Mesh Protocol
-msgid "Mesh Protocol"
-msgstr "Mesh 协议"
-
-msgid "native — kernel mesh forwarding"
-msgstr "原生 — 内核级 Mesh 转发"
-
-msgid "802.11s backhaul + batadv L2 routing"
-msgstr "802.11s 回程 + batadv L2 路由"
-
-msgid "All nodes in the same mesh must use the same algorithm."
-msgstr "同一 Mesh 网络中的所有节点必须使用相同算法。"
-
-msgid "link quality (recommended)"
-msgstr "链路质量（推荐）"
-
-msgid "throughput based"
-msgstr "基于吞吐量"
-
-msgid "STATISTICS"
-msgstr "统计数据"
-
-msgid "NEIGHBORS"
-msgstr "邻居节点"
-
-msgid "ORIGINATORS"
-msgstr "源节点路由表"
-
-msgid "none"
-msgstr "无"
-
-msgid "Mesh Status (batman-adv)"
-msgstr "Mesh 状态 (batman-adv)"
-
-msgid "NEIGHBOR STATION DUMP"
-msgstr "邻居站点信息"
-
-msgid "Mesh Status (802.11s)"
-msgstr "Mesh 状态 (802.11s)"
-
-msgid "Network"
-msgstr "网络"
-
-msgid "Close"
-msgstr "关闭"
-
-msgid "Routing Algorithm"
-msgstr "路由算法"
-
-msgid "Aggregate Originator Messages"
-msgstr "聚合源节点消息"
-
-msgid "reduces overhead by collecting and aggregating originator messages in a single packet rather than many small ones"
-msgstr "将多个源节点消息合并到单个数据包中发送，减少协议开销。"
-
-msgid "Originator Interval"
-msgstr "源节点广播间隔"
-
-msgid "The value specifies the interval (milliseconds) in which batman-adv floods the network with its protocol information."
-msgstr "batman-adv 向网络广播自身协议信息的间隔时间（毫秒）。"
-
-msgid "Access Point Isolation"
-msgstr "AP 客户端隔离"
-
-msgid "Prevents one wireless client to talk to another. This setting only affects packets without any VLAN tag (untagged packets)."
-msgstr "禁止同一 AP 下的无线客户端之间直接通信。仅影响无 VLAN 标签的未标记数据包。"
-
-msgid "Bonding Mode"
-msgstr "聚合模式"
-
-msgid "When running the mesh over multiple WiFi interfaces per node batman-adv is capable of optimizing the traffic flow to gain maximum performance."
-msgstr "节点有多个无线接口时，batman-adv 可跨接口优化流量分配以获得最大吞吐量。"
-
-msgid "Avoid Bridge Loops"
-msgstr "避免桥接环路"
-
-msgid "In bridged LAN setups it is advisable to enable the bridge loop avoidance in order to avoid broadcast loops that can bring the entire LAN to a standstill."
-msgstr "在桥接 LAN 场景中建议启用，防止广播环路导致整个局域网瘫痪。"
-
-msgid "Distributed ARP Table"
-msgstr "分布式 ARP 表"
-
-msgid "When enabled the distributed ARP table forms a mesh-wide ARP cache that helps non-mesh clients to get ARP responses much more reliably and without much delay."
-msgstr "启用后，batman-adv 在整个 Mesh 网络范围内维护一张分布式 ARP 缓存表，使非 Mesh 客户端的 ARP 查询更快速可靠。"
-
-msgid "Fragmentation"
-msgstr "分片"
-
-msgid "Hop Penalty"
-msgstr "跳数惩罚"
-
-msgid "Multicast Mode"
-msgstr "组播模式"
-
-msgid "Enables more efficient, group aware multicast forwarding infrastructure in batman-adv."
-msgstr "启用 batman-adv 的感知组成员的高效组播转发机制。"
-
-msgid "MESH INFO"
-msgstr "Mesh 信息"
-
-msgid "INTERFACES"
-msgstr "接口列表"
-
-msgid "Usteer Settings"
-msgstr "Usteer 设置"
+msgid "Enabled: one SSID/password applied to both 2.4 GHz and 5 GHz %s radios."
+msgstr "启用后，2.4 GHz 和 5 GHz %s 共用同一 SSID 和密码。"
 
 msgid "Hostapd Log Level"
 msgstr "Hostapd 日志级别"
 
 msgid "Global setting for all Wi-Fi radios"
 msgstr "全局设置，应用于所有 Wi-Fi 无线模块"
-
-msgid ""
-"4-hex-digit domain identifier shared by all APs that participate in fast "
-"roaming (FT). Must be identical on every node. Change this if you have "
-"multiple independent mesh networks in the same area to avoid cross-domain FT conflicts."
-msgstr ""
-"由所有参与快速漫游 (FT) 的 AP 共享的 4 位十六进制域标识符。所有节点必须保持一"
-"致。如果你在同一区域拥有多个独立的 Mesh 网络，请修改此值以避免跨域 FT 冲突。"
-
-msgid ""
-"Distributed FT (advanced) — APs exchange FT keys via RRB protocol. Requires "
-"manual r0kh/r1kh peer lists in each AP's wireless config."
-msgstr ""
-"分布式 FT (高级) — AP 通过 RRB 协议交换 FT 密钥。需要在每个 AP 的无线配置中手"
-"动设置 r0kh/r1kh 邻居列表。"
-
-msgid ""
-"Local key derivation (recommended) — each AP derives FT keys independently; "
-"no inter-AP key sync required. Works correctly out of the box."
-msgstr ""
-"本地密钥派生 (推荐) — 各 AP 独立生成 FT 密钥；无需 AP 间密钥同步。开箱即用，无"
-"需额外配置。"
-
-msgid "Usteer Status"
-msgstr "Usteer 状态"
-
-msgid "batadv Settings"
-msgstr "batadv 设置"
-
-msgid "mesh11sd Settings"
-msgstr "mesh11sd 设置"
-
-msgid "Live Status"
-msgstr "实时状态"
-
-msgid "No output. please retry in a moment."
-msgstr "无输出。请稍后重试。"
-
-msgid "Enable Daemon"
-msgstr "启用守护进程"
-
-msgid "Debug Level"
-msgstr "日志级别"
-
-msgid "Silent"
-msgstr "静默"
-
-msgid "Notice"
-msgstr "通知"
-
-msgid "Info"
-msgstr "详细"
-
-msgid "Debug"
-msgstr "调试"
-
-msgid "Check Interval (s)"
-msgstr "检查间隔（秒）"
-
-msgid "How often the daemon dynamically checks and updates the mesh configuration."
-msgstr "守护进程动态检查并更新网状配置的频率。"
-
-msgid "Interface Timeout (s)"
-msgstr "接口就绪超时（秒）"
-
-msgid "Seconds to wait for a wireless interface to become ready."
-msgstr "等待无线接口就绪的超时时间。"
-
-msgid "Auto Config"
-msgstr "自动配置"
-
-msgid "When enabled, the daemon automatically configures wireless interfaces for the mesh — no manual wireless config needed. When disabled, the daemon only monitors an existing mesh configuration.<br><b>Warning:</b> Incorrect manual mesh configuration can soft-brick the router."
-msgstr "启用后，守护进程自动配置无线接口加入网状网络，无需手动修改 wireless 配置。禁用时，守护进程仅监控已有网状配置。<br><b>警告：</b>手动配置错误可能导致路由器变砖。"
-
-msgid "Hashed to generate the actual mesh network ID. <b>Must match on all nodes.</b>"
-msgstr "经哈希生成实际的网状网络标识。<b>必须与所有节点一致。</b>"
-
-msgid "SHA256-hashed to produce the mesh encryption key. <b>Must match on all nodes.</b>"
-msgstr "经 SHA256 哈希生成网状加密密钥。<b>必须与所有节点一致。</b>"
-
-msgid "This can be set differently on each meshnode as required."
-msgstr "可以根据需要在每个网格节点上进行不同的设置。"
-
-msgid "Force Radio Index"
-msgstr "指定无线网卡序号"
-
-msgid "Leave empty for auto-selection. Only needed on devices with multiple radios on the same band (e.g. enter 2 to force phy2)."
-msgstr "留空则自动选择。仅在设备有多个同频段无线网卡时需要指定（如填 2 代表 phy2）。"
-
-msgid "Country Code"
-msgstr "国家/地区代码"
-
-msgid "Overrides the country code in the wireless config (e.g. CN, US, DE). Defaults to DFS-ETSI if not set."
-msgstr "覆盖 wireless 配置中的国家代码（如 CN、US、DE）。未设置时默认使用 DFS-ETSI。"
-
-msgid "Mesh Interface Base Name"
-msgstr "网状接口基础名"
-
-msgid "Used to build the interface name m-<name>-0. Max 8 characters. Default: 11s → interface m-11s-0."
-msgstr "用于构造接口名称 m-<名称>-0，最多 8 个字符。默认：11s → 接口名 m-11s-0。"
-
-msgid "Node Mode"
-msgstr "节点模式"
-
-msgid "Select the operating mode for this node in the mesh network"
-msgstr "选择节点在网状网络中的工作模式"
-
-msgid "Auto Detect (Recommended)"
-msgstr "自动检测（推荐）"
-
-msgid "Automatically detects WAN status:<br/>• WAN available = MRP (Routed Portal)<br/>• No WAN = MPE (Mesh Peer)"
-msgstr "自动检测WAN状态：<br/>• 有WAN = MRP（路由门户）<br/>• 无WAN = MPE（对等节点）"
-
-msgid "Forced Routed Portal (MRP)"
-msgstr "强制路由门户(MRP)"
-
-msgid "Forces routed portal mode:<br/>• Always provides DHCP/NAT<br/>• Must have WAN connection"
-msgstr "强制作为路由门户：<br/>• 始终提供DHCP/NAT<br/>• 必须有WAN连接"
-
-msgid "Client Equipment (CPE)"
-msgstr "客户端设备(CPE)"
-
-msgid "Peer mode, mesh as WAN:<br/>• Creates independent NAT subnet<br/>• Supports multiple IPv6 modes"
-msgstr "对等模式，网状作为WAN：<br/>• 创建独立NAT子网<br/>• 支持多种IPv6模式"
-
-msgid "Bridged Portal (MBP)"
-msgstr "桥接门户(MBP)"
-
-msgid "Bridge mode, WAN joins VXLAN:<br/>• No NAT translation<br/>• WAN port added to br-tun69"
-msgstr "桥接模式，WAN加入VXLAN：<br/>• 不进行NAT<br/>• WAN口加入br-tun69"
-
-msgid "Trunk Peer Node (TPN)"
-msgstr "汇聚节点(TPN)"
-
-msgid "Special peer node:<br/>• WAN port is VXLAN endpoint<br/>• Compatible with mode 0/1/4 portals"
-msgstr "特殊对等节点：<br/>• WAN口是VXLAN端点<br/>• 兼容模式0/1/4门户"
-
-msgid "Portal Detect Watchdog"
-msgstr "门户检测看门狗"
-
-msgid "Number of check intervals a peer node can fail to detect the portal before the watchdog triggers a reboot. 0 = disabled."
-msgstr "对等节点连续多少个检查间隔未检测到门户后，看门狗触发重启。0 = 禁用。"
-
-msgid "Portal Channel (2.4 GHz only)"
-msgstr "门户信道（仅 2.4 GHz）"
-
-msgid "Peer nodes automatically track the portal channel regardless of auto_mesh_band."
-msgstr "对等节点会自动跟踪门户信道，与 auto_mesh_band 设置无关。"
-
-msgid "Use channel from wireless config"
-msgstr "使用 wireless 配置中的信道"
-
-msgid "Auto select"
-msgstr "自动选择"
-
-msgid "Channel "
-msgstr "信道 "
-
-msgid "Channel Tracking Start Interval (s)"
-msgstr "信道跟踪开始间隔（秒）"
-
-msgid "Minimum interval after which channel tracking begins on peer nodes. Values less than checkinterval are ignored."
-msgstr "对等节点开始跟踪门户信道的最小间隔，小于检查间隔的值将被忽略。"
-
-msgid "Use Default IPv4 Address"
-msgstr "使用默认 IPv4 地址"
-
-msgid "When enabled, the portal node uses the IPv4 address from /etc/config/network. When disabled, the subnet is auto-calculated from the label MAC address."
-msgstr "启用后，门户节点使用 /etc/config/network 中定义的 IPv4 地址。禁用时，根据标签 MAC 地址自动计算子网。"
-
-msgid "CPE IPv6 Mode"
-msgstr "CPE IPv6 模式"
-
-msgid "Applies only when Node Role is CPE (3)."
-msgstr "仅在节点角色为 CPE（3）时生效。"
-
-msgid "NAT66 (default, compatible with Android)"
-msgstr "NAT66（默认，兼容 Android）"
-
-msgid "Prefix Delegation"
-msgstr "前缀委派"
-
-msgid "Relay"
-msgstr "中继"
-
-msgid "AP Gate"
-msgstr "AP 接入点开关"
-
-msgid "Controls whether this node creates a Wi-Fi access point (SSID)."
-msgstr "控制本节点是否创建 Wi-Fi 接入点（SSID）。"
-
-msgid "Disabled"
-msgstr "禁用"
-
-msgid "Enabled on all radios"
-msgstr "在所有无线网卡上启用"
-
-msgid "Enabled only on radios not shared with mesh"
-msgstr "仅在非网状回程独占的无线网卡上启用"
-
-msgid "AP SSID"
-msgstr "AP 接入点 SSID"
-
-msgid "Base SSID for the access point. Max 22 chars with suffix enabled, 30 without. Leave empty to use the SSID from wireless config."
-msgstr "AP 的基础 SSID 名称。启用后缀时最长 22 字符，禁用时最长 30 字符。留空则使用 wireless 配置中的 SSID。"
-
-msgid "SSID Suffix"
-msgstr "SSID 后缀"
-
-msgid "Append the last 4 digits of the mesh interface MAC to the SSID to distinguish nodes."
-msgstr "在 SSID 末尾追加网状接口 MAC 地址的最后 4 位，便于区分不同节点的 AP。"
-
-msgid "AP Encryption"
-msgstr "AP 加密方式"
-
-msgid "OWE — Opportunistic Wireless Encryption"
-msgstr "OWE — 机会性无线加密"
-
-msgid "None / OWE transition"
-msgstr "不加密 / OWE 过渡模式"
-
-msgid "SAE-Mixed (WPA2+WPA3)"
-msgstr "SAE 混合（WPA2+WPA3）"
-
-msgid "WPA2 PSK"
-msgstr "WPA2 PSK"
-
-msgid "AP Password"
-msgstr "AP 接入点密码"
-
-msgid "Mesh Path Cost (STP)"
-msgstr "网状路径代价（STP）"
-
-msgid "STP link cost for the mesh network. Range 0–65534. 0 disables STP."
-msgstr "网状网络的 STP 链路代价，范围 0–65534。设为 0 则禁用 STP。"
-
-msgid "Node Mobility Level"
-msgstr "节点移动性级别"
-
-msgid "Tunes path-selection aggressiveness. Use 1 for fixed deployments; increase for mobile nodes."
-msgstr "调整路径选择算法的激进程度。固定部署使用 1（低），移动场景酌情调高。"
-
-msgid "Stationary (not recommended)"
-msgstr "固定部署（不推荐）"
-
-msgid "Low (default, up to 1.5 m/s)"
-msgstr "低速（默认，≤1.5 m/s）"
-
-msgid "Medium"
-msgstr "中速"
-
-msgid "High"
-msgstr "高速"
-
-msgid "Very High"
-msgstr "极高速"
-
-msgid "Path Stabilisation"
-msgstr "路径稳定化"
-
-msgid "Prevents path flapping caused by multipath signal-strength jitter. Usually not needed above mobility level 1."
-msgstr "防止因多路径信号抖动导致路径频繁切换。移动性级别 > 1 时通常无需启用。"
-
-msgid "Reactive Path Stabilisation Threshold"
-msgstr "响应式路径稳定化阈值"
-
-msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates."
-msgstr "邻居节点路径不稳定持续多少个检查间隔后才激活路径稳定化。"
-
-msgid "MAC Forced Forwarding"
-msgstr "MAC 强制转发"
-
-msgid "Enable MAC forced forwarding on the mesh interface to improve Layer 2 forwarding reliability."
-msgstr "在网状接口上启用 MAC 强制转发，提升二层转发可靠性。"
-
-msgid "Gateway Proxy ARP"
-msgstr "网关代理 ARP"
-
-msgid "Enable proxy ARP on the gateway bridge interface to improve ARP resolution."
-msgstr "在网关桥接接口上启用代理 ARP，改善 ARP 解析可靠性。"
-
-msgid "Leech Mode"
-msgstr "寄生模式"
-
-msgid "TX Power (dBm)"
-msgstr "发射功率（dBm）"
-
-msgid "Transmit power for the mesh radio. Values outside the regulatory domain are ignored. Leave empty for driver/wireless default."
-msgstr "网状无线电的发射功率。超出监管域限制的值将被忽略。留空则使用驱动/wireless 默认值。"
-
-msgid "Enable VXLAN Tunnel"
-msgstr "启用 VXLAN 隧道"
-
-msgid "Point-to-multipoint VXLAN tunnel between the portal and all compatible peers. Requires <b>ip-full</b> and <b>vxlan</b> packages; ignored otherwise. Disabled by default when Node Role is CPE (3)."
-msgstr "在门户与所有兼容对等节点之间建立点对多点 VXLAN 隧道。需要安装 <b>ip-full</b> 和 <b>vxlan</b> 软件包，否则忽略此选项。节点角色为 CPE（3）时默认禁用。"
-
-msgid "Tunnel ID"
-msgstr "隧道 ID"
-
-msgid "VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit)."
-msgstr "VXLAN 隧道标识符，十进制，范围 1–16777216（24 位）。"
-
-msgid "VXLAN Tunnel IPv4 Gateway"
-msgstr "VXLAN 隧道 IPv4 网关"
-
-msgid "IPv4 gateway address for the vxlan tunnel bridge. Active only when this node becomes a portal."
-msgstr "vxlan 隧道桥的 IPv4 网关地址，仅在本节点成为门户时生效。"
-
-msgid "VXLAN Tunnel Subnet Mask"
-msgstr "VXLAN 隧道子网掩码"
-
-msgid "IPv4 subnet mask for the vxlan tunnel bridge. Active only when this node becomes a portal. Default: 255.255.255.0."
-msgstr "vxlan 隧道桥的 IPv4 子网掩码，仅在本节点成为门户时生效。默认：255.255.255.0。"
-
-msgid "VXLAN Path Cost (STP)"
-msgstr "VXLAN 路径代价（STP）"
-
-msgid "STP link cost for the vxlan tunnel network. Range 0–65534. 0 disables STP."
-msgstr "vxlan 隧道网络的 STP 链路代价，范围 0–65534。设为 0 则禁用 STP。"
-
-msgid "VXLAN AP SSID"
-msgstr "VXLAN AP SSID"
-
-msgid "Base SSID for the AP attached to the vxlan tunnel. Max 22 chars with suffix, 30 without."
-msgstr "连接到 vxlan 隧道的 AP 基础 SSID。启用后缀时最长 22 字符，禁用时最长 30 字符。"
-
-msgid "VXLAN AP Encryption"
-msgstr "VXLAN AP 加密方式"
-
-msgid "Encryption for the AP attached to the vxlan tunnel."
-msgstr "连接到 vxlan 隧道的 AP 加密方式。"
-
-msgid "VXLAN AP Password"
-msgstr "VXLAN AP 密码"
-
-msgid "Encryption key for the vxlan-attached AP. Minimum 8 characters."
-msgstr "连接到 vxlan 隧道的 AP 加密密钥，最少 8 个字符。"
-
-msgid "Reboot on Error"
-msgstr "出错时自动重启"
-
-msgid "Reboot the node when the watchdog detects IPv4 communication failure with the portal."
-msgstr "当看门狗检测到与门户的 IPv4 通信失败时，自动重启本节点。"
-
-msgid "When the watchdog detects a portal communication failure, the daemon goes idle instead of rebooting. Useful for nodes without a reset button. Takes priority over Reboot on Error."
-msgstr "当看门狗检测到门户通信失败时，守护进程进入空闲而非重启。适用于无复位按钮的节点。此选项优先于"出错重启"。"
-
-msgid "Stop on Error (overrides Reboot on Error)"
-msgstr "出错时停止服务（覆盖）"
-
-msgid "Enable AP Monitor (apmond)"
-msgstr "启用 AP 监控守护进程（apmond）"
-
-msgid "Collects AP interface data from this node and sends it to the portal. Requires uhttpd and px5g-mbedtls packages."
-msgstr "收集本节点 AP 接口数据并上报门户节点。需要安装 uhttpd 和 px5g-mbedtls 软件包。"
-
-msgid "apmond CGI Directory"
-msgstr "apmond CGI 目录"
-
-msgid "Path for apmond CGI scripts when this node becomes a portal. Default: /www/cgi-bin."
-msgstr "本节点成为门户时 apmond CGI 脚本的存放路径。默认：/www/cgi-bin。"
-
-msgid "Mesh Backhaul LED"
-msgstr "网状回程 LED"
-
-msgid "LED is solid when the mesh interface is up; switches to Linux heartbeat when peers are connected. Set to <b>none</b> to disable, or enter an LED name from /sys/class/leds/ (e.g. blue:run). Default: auto (uses power/system LED)."
-msgstr "网状接口启动时 LED 常亮，有对等节点连接后变为 Linux 心跳信号。填写 <b>none</b> 禁用，或填写 /sys/class/leds/ 下的 LED 名称（如 blue:run）。默认：auto（使用电源/系统 LED）。"
-
-msgid "Manage openNDS Startup"
-msgstr "管理 openNDS 启动顺序"
-
-msgid "If openNDS is installed, mesh11sd manages its startup and synchronises nft rulesets. Disabling may cause crash loops because the openNDS gateway interface may not be ready in time."
-msgstr "若安装了 openNDS，由 mesh11sd 管理其启动顺序并同步 nft 规则集。禁用可能因 openNDS 网关接口未就绪而导致崩溃循环。"
-
-msgid "Watchdog Non-volatile Log (debug only)"
-msgstr "看门狗非易失性日志（仅用于调试）"
-
-msgid "<b>Warning:</b> Writes watchdog actions to non-volatile storage (/mesh11sd_log/mesh11sd.log). Leaving this enabled long-term may cause irreparable flash wear and consume storage. <b>Disable immediately after debugging.</b>"
-msgstr "<b>警告：</b>将看门狗操作写入非易失性存储（/mesh11sd_log/mesh11sd.log）。长期启用可能导致 Flash 不可修复磨损并占用存储空间。<b>调试完成后请立即关闭。</b>"
-
-msgid "RSSI Threshold (dBm)"
-msgstr "RSSI 门限（dBm）"
-
-msgid "Minimum signal strength required to establish a peer link (e.g. -70). Range: -100 to 0."
-msgstr "建立对等链路所需的最低信号强度（如 -70）。范围：-100 到 0。"
-
-msgid "Max Peer Links"
-msgstr "最大对等链路数"
-
-msgid "Maximum number of peer links allowed per node."
-msgstr "每个节点允许建立的最大对等链路数量。"
-
-# New entries added from index.js
-
-msgid " In case this option is disabled, the client is kicked instead"
-msgstr "如果禁用此选项，则直接踢出客户端"
-
-msgid "%s SSID"
-msgstr "%s SSID"
-
-msgid "All debug messages"
-msgstr "所有调试信息"
-
-msgid "Allow ignoring probe requests for steering purposes"
-msgstr "允许忽略探测请求以进行引导"
-
-msgid "Allow rejecting assoc requests for steering purposes"
-msgstr "允许拒绝关联请求以进行引导"
-
-msgid "Assoc steering"
-msgstr "关联引导"
-
-msgid "Attempting to steer clients to a higher frequency-band every n ms. A value of 0 disables band-steering."
-msgstr "每 n 毫秒尝试将客户端引导至更高频段。设为 0 则禁用频段引导。"
-
-msgid "Band steering interval"
-msgstr "频段引导间隔"
-
-msgid "Band steering min SNR"
-msgstr "频段引导最低 SNR"
-
-msgid "Band steering threshold"
-msgstr "频段引导阈值"
-
-msgid "Batman Device"
-msgstr "Batman 设备"
-
-msgid "Batman Interface"
-msgstr "Batman 接口"
-
-msgid "Choose the network(s) you want to attach to this wireless interface or fill out the <em>custom</em> field to define a new network."
-msgstr "选择要附加到此无线接口的网络，或填写 <em>自定义</em> 字段以定义新网络。"
-
-msgid "Debug level"
-msgstr "调试级别"
-
-msgid "Disable network communication"
-msgstr "禁用网络通信"
-
-msgid "Enable kicking client on excessive channel load"
-msgstr "在信道负载过高时启用踢出客户端"
-
-msgid "Error"
-msgstr "错误"
-
-msgid "Event log types"
-msgstr "事件日志类型"
-
-msgid "Fatal"
-msgstr "致命"
-
-msgid "IPv6 mode"
-msgstr "IPv6 模式"
-
-msgid "Initial connect delay"
-msgstr "初始连接延迟"
-
-msgid "Initial delay (ms) before responding to probe requests (to allow other APs to see packets as well)"
-msgstr "响应探测请求前的初始延迟（毫秒），以便其他 AP 也能看到数据包"
-
-msgid "Interval (ms) between sending state updates to other APs"
-msgstr "向其他 AP 发送状态更新的间隔（毫秒）"
-
-msgid "Interval (ms) the device is sent a link-measurement request to help assess the bi-directional link quality."
-msgstr "向设备发送链路测量请求的间隔（毫秒），用于评估双向链路质量。"
-
-msgid "Link measurement interval"
-msgstr "链路测量间隔"
-
-msgid "Load balancing threshold"
-msgstr "负载均衡阈值"
-
-msgid "Load kick delay"
-msgstr "负载踢出延迟"
-
-msgid "Load kick enabled"
-msgstr "启用负载踢出"
-
-msgid "Load kick min clients"
-msgstr "负载踢出最少客户端数"
-
-msgid "Load kick reason code"
-msgstr "负载踢出原因码"
-
-msgid "Load kick threshold"
-msgstr "负载踢出阈值"
-
-msgid "Local mode"
-msgstr "本地模式"
-
-msgid "Local sta timeout"
-msgstr "本地站点超时"
-
-msgid "Local sta update"
-msgstr "本地站点更新间隔"
-
-msgid "Local station information update interval (ms)"
-msgstr "本地站点信息更新间隔（毫秒）"
-
-msgid "Log messages to syslog"
-msgstr "将消息记录到系统日志"
-
-msgid "Max neighbor reports"
-msgstr "最大邻居报告数"
-
-msgid "Max retry band"
-msgstr "最大频段重试次数"
-
-msgid "Maximum amount of time (ms) a local unconnected station is tracked"
-msgstr "跟踪本地未连接站点的最长时间（毫秒）"
-
-msgid "Maximum amount of time (ms) a measurement report is stored"
-msgstr "存储测量报告的最长时间（毫秒）"
-
-msgid "Maximum amount of time (ms) a station may be blocked due to policy decisions"
-msgstr "因策略决定阻止站点的最长时间（毫秒）"
-
-msgid "Maximum idle time of a station entry (ms) to be considered for policy decisions"
-msgstr "策略决定考虑的站点条目最大空闲时间（毫秒）"
-
-msgid "Maximum number of client roaming scan trigger attempts"
-msgstr "客户端漫游扫描触发尝试最大次数"
-
-msgid "Maximum number of consecutive times a station may be blocked by policy"
-msgstr "策略连续阻止站点的最大次数"
-
-msgid "Maximum number of neighbor reports set for a node"
-msgstr "节点设置的最大邻居报告数"
-
-msgid "Measurement report timeout"
-msgstr "测量报告超时"
-
-msgid "Mesh Network"
-msgstr "Mesh 网络"
-
-msgid "Message types to include in log."
-msgstr "要包含在日志中的消息类型。"
-
-msgid "Min SNR"
-msgstr "最低 SNR"
-
-msgid "Min SNR kick delay"
-msgstr "最低 SNR 踢出延迟"
-
-msgid "Min connect SNR"
-msgstr "最低连接 SNR"
-
-msgid "Minimal SNR or absolute signal a device has to maintain over band_steering_interval to be steered to a higher frequency band."
-msgstr "设备在 band_steering_interval 期间必须维持的最低 SNR 或绝对信号值，以被引导至更高频段。"
-
-msgid "Minimum amount of time (ms) that channel load is above threshold before starting to kick clients"
-msgstr "在开始踢出客户端之前，信道负载超过阈值的最短时间（毫秒）"
-
-msgid "Minimum channel load (%) before kicking clients"
-msgstr "踢出客户端前的最低信道负载（%）"
-
-msgid "Minimum number of connected clients before kicking based on channel load"
-msgstr "基于信道负载踢出前的最少已连接客户端数"
-
-msgid "Minimum number of stations delta between APs before load balancing policy is active"
-msgstr "负载均衡策略生效前 AP 之间的最小站点数差值"
-
-msgid "Minimum number of stations delta between bands before band steering policy is active"
-msgstr "频段引导策略生效前频段之间的最小站点数差值"
-
-msgid "Minimum signal strength difference until AP steering policy is active"
-msgstr "AP 引导策略生效前的最小信号强度差值"
-
-msgid "Minimum signal-to-noise ratio or signal level (dBm) before attempting to trigger client scans for roam"
-msgstr "尝试触发客户端漫游扫描前的最低信噪比或信号电平（dBm）"
-
-msgid "Minimum signal-to-noise ratio or signal level (dBm) before attempting to trigger forced client roaming"
-msgstr "尝试触发强制客户端漫游前的最低信噪比或信号电平（dBm）"
-
-msgid "Minimum signal-to-noise ratio or signal level (dBm) to allow connections"
-msgstr "允许连接的最低信噪比或信号电平（dBm）"
-
-msgid "Minimum signal-to-noise ratio or signal level (dBm) to remain connected"
-msgstr "保持连接的最低信噪比或信号电平（dBm）"
-
-msgid "Minimum time (ms) between client roaming scan trigger attempts"
-msgstr "客户端漫游扫描触发尝试之间的最短时间（毫秒）"
-
-msgid "Minimum time (ms) between client roaming trigger attempts"
-msgstr "客户端漫游触发尝试之间的最短时间（毫秒）"
-
-msgid "Network Coding"
-msgstr "网络编码"
-
-msgid "Network packet info"
-msgstr "网络数据包信息"
-
-msgid "Node up script"
-msgstr "节点启动脚本"
-
-msgid "Number of remote update intervals after which a remote-node is deleted"
-msgstr "远程节点被删除前经过的远程更新间隔数"
-
-msgid "Probe steering"
-msgstr "探测引导"
-
-msgid "Reason code on client kick based on channel load."
-msgstr "基于信道负载踢出客户端的原因码。"
-
-msgid "Remote node timeout"
-msgstr "远程节点超时"
-
-msgid "Remote update interval"
-msgstr "远程更新间隔"
-
-msgid "Retry scanning when roam_scan_tries is exceeded after this timeout (in ms)."
-msgstr "超过此超时（毫秒）后 roam_scan_tries 超限时重试扫描。"
-
-msgid "Roam kick delay"
-msgstr "漫游踢出延迟"
-
-msgid "Roam process timeout"
-msgstr "漫游处理超时"
-
-msgid "Roam scan SNR"
-msgstr "漫游扫描 SNR"
-
-msgid "Roam scan interval"
-msgstr "漫游扫描间隔"
-
-msgid "Roam scan timeout"
-msgstr "漫游扫描超时"
-
-msgid "Roam scan tries"
-msgstr "漫游扫描次数"
-
-msgid "Roam trigger SNR"
-msgstr "漫游触发 SNR"
-
-msgid "Roam trigger interval"
-msgstr "漫游触发间隔"
-
-msgid "Script to run after bringing up a node"
-msgstr "节点启动后运行的脚本"
-
-msgid "Seen policy timeout"
-msgstr "已见策略超时"
-
-msgid "Select the radio band used for the 802.11s mesh backhaul link."
-msgstr "选择用于 802.11s Mesh 回程链路的无线频段。"
-
-msgid "Setting the interval to 0 disables link-measurements."
-msgstr "将间隔设为 0 则禁用链路测量。"
-
-msgid "Signal diff threshold"
-msgstr "信号差值阈值"
-
-msgid "Some debug"
-msgstr "部分调试"
-
-msgid "Sta block timeout"
-msgstr "站点阻止超时"
-
-msgid "Steer reject timeout"
-msgstr "引导拒绝超时"
-
-msgid "Timeout (in ms) after which a association following a disassociation is not seen as a roam"
-msgstr "去关联后再关联不被视为漫游的超时时间（毫秒）"
-
-msgid "Timeout (ms) for client roam requests. usteer will kick the client after this times out."
-msgstr "客户端漫游请求超时时间（毫秒）。超时后 usteer 将踢出客户端。"
-
-msgid "Timeout (ms) for which a client will not be steered after rejecting a BSS-transition-request"
-msgstr "客户端拒绝 BSS 过渡请求后不再被引导的超时时间（毫秒）"
-
-msgid "Timeout after which a station with SNR < min_SNR will be kicked"
-msgstr "SNR 低于 min_SNR 的站点被踢出的超时时间"
-
-msgid "Use IPv6 for remote exchange"
-msgstr "使用 IPv6 进行远程交换"
-
-msgid "When enabled network coding increases the WiFi throughput by combining multiple frames into a single frame, thus reducing the needed air time."
-msgstr "启用后，网络编码通过将多帧合并为单帧来提高 WiFi 吞吐量，从而减少所需的空口时间。"
-
-msgid "default false"
-msgstr "默认关闭"
-
-msgid "default true"
-msgstr "默认开启"
 
 msgid "Verbose Debugging"
 msgstr "极详细调试"
@@ -996,11 +131,173 @@ msgstr "通知"
 msgid "Warning"
 msgstr "警告"
 
+msgid "%s SSID"
+msgstr "%s SSID"
+
+msgid "Must exactly match the main router SSID to enable seamless roaming"
+msgstr "所有路由器 SSID 完全一致，以实现无缝漫游"
+
+msgid "%s WiFi Password"
+msgstr "%s WiFi 密码"
+
+msgid "Encryption: psk2+ccmp (WPA2). Minimum 8 characters."
+msgstr "加密方式：psk2+ccmp（WPA2），最少 8 个字符。"
+
+msgid "WiFi SSID"
+msgstr "WiFi SSID"
+
+msgid "WiFi Password"
+msgstr "WiFi 密码"
+
+msgid "Auto Channel"
+msgstr "自动信道"
+
+msgid "Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels."
+msgstr "纯有线模式：根据节点 IP 自动分配不重叠的信道。关闭则保留手动配置的信道。"
+
+msgid "Mesh Backhaul Band"
+msgstr "Mesh 回程频段"
+
+msgid "Select the radio band used for the 802.11s mesh backhaul link."
+msgstr "选择用于 802.11s Mesh 回程链路的无线频段。"
+
+msgid "5 GHz"
+msgstr "5 GHz"
+
+msgid "recommended, best throughput"
+msgstr "推荐，吞吐量最高"
+
+msgid "2.4 GHz"
+msgstr "2.4 GHz"
+
+msgid "longer range, lower throughput"
+msgstr "覆盖范围更广，吞吐量较低"
+
+msgid "6 GHz"
+msgstr "6 GHz"
+
+msgid "All bands"
+msgstr "全频段"
+
+msgid "all radios participate in the mesh"
+msgstr "所有无线频段均参与 Mesh"
+
+msgid "Mesh Network"
+msgstr "Mesh 网络"
+
+msgid "Choose the network(s) you want to attach to this wireless interface or fill out the <em>custom</em> field to define a new network."
+msgstr "选择要附加到此无线接口的网络，或填写 <em>自定义</em> 字段以定义新网络。"
+
+msgid "Mesh ID"
+msgstr "Mesh ID"
+
+msgid "Mesh Password"
+msgstr "Mesh 密码"
+
+msgid "Mesh Protocol"
+msgstr "Mesh 协议"
+
+msgid "802.11s"
+msgstr "802.11s"
+
+msgid "native — kernel mesh forwarding"
+msgstr "原生 — 内核级 Mesh 转发"
+
+msgid "batman-adv"
+msgstr "batman-adv"
+
+msgid "802.11s backhaul + batadv L2 routing"
+msgstr "802.11s 回程 + batadv L2 路由"
+
+msgid "Mesh Status"
+msgstr "Mesh 状态"
+
+msgid "Mesh Status (batman-adv)"
+msgstr "Mesh 状态 (batman-adv)"
+
+msgid "Mesh Status (802.11s)"
+msgstr "Mesh 状态 (802.11s)"
+
+msgid "MESH INFO"
+msgstr "Mesh 信息"
+
+msgid "INTERFACES"
+msgstr "接口列表"
+
+msgid "NEIGHBORS"
+msgstr "邻居节点"
+
+msgid "ORIGINATORS"
+msgstr "源节点路由表"
+
+msgid "STATISTICS"
+msgstr "统计数据"
+
+msgid "No output. please retry in a moment."
+msgstr "无输出。请稍后重试。"
+
+msgid "Execution failed: %s"
+msgstr "执行失败：%s"
+
+msgid "No active mesh interface found."
+msgstr "未找到活跃的 Mesh 接口。"
+
+msgid "(No neighbor nodes connected)"
+msgstr "（当前无邻居节点连接）"
+
+msgid "(No mesh paths established)"
+msgstr "（尚未建立 Mesh 转发路径）"
+
+msgid "Mesh Interface"
+msgstr "Mesh 接口"
+
+msgid "NEIGHBOR STATION DUMP"
+msgstr "邻居站点信息"
+
+msgid "FORWARDING PATH DUMP (mpath)"
+msgstr "转发路径信息（mpath）"
+
+msgid "Batman Device"
+msgstr "Batman 设备"
+
+msgid "Batman Interface"
+msgstr "Batman 接口"
+
+msgid "Routing Algorithm"
+msgstr "路由算法"
+
+msgid "All nodes in the same mesh must use the same algorithm."
+msgstr "同一 Mesh 网络中的所有节点必须使用相同算法。"
+
+msgid "BATMAN_IV"
+msgstr "BATMAN_IV"
+
+msgid "link quality (recommended)"
+msgstr "链路质量（推荐）"
+
+msgid "BATMAN_V"
+msgstr "BATMAN_V"
+
+msgid "throughput based"
+msgstr "基于吞吐量"
+
+msgid "Gateway Mode"
+msgstr "网关模式"
+
+msgid "A batman-adv node can either run in server mode (sharing its internet connection with the mesh) or in client mode (searching for the most suitable internet connection in the mesh) or having the gateway support turned off entirely (which is the default setting)."
+msgstr "batman-adv 节点可以运行在服务器模式（与 Mesh 共享其互联网连接）、客户端模式（在 Mesh 中寻找最合适的互联网连接），或完全关闭网关支持（默认设置）。"
+
+msgid "Off"
+msgstr "关闭"
+
+msgid "Client"
+msgstr "客户端"
+
+msgid "Server"
+msgstr "服务器"
+
 msgid "Gateway Selection Class"
 msgstr "网关选择等级"
-
-msgid "Gateway Selection Class (BATMAN_IV)"
-msgstr "网关选择等级 (BATMAN_IV)"
 
 msgid "Fast"
 msgstr "快速"
@@ -1023,9 +320,6 @@ msgstr "仅考虑链路质量，如果发现更好的网关则立即切换。"
 msgid "Late Switch"
 msgstr "延迟切换"
 
-msgid "Late Switch (Default)"
-msgstr "延迟切换（默认）"
-
 msgid "Prioritize by link quality only. Switches only if a better gateway is at least 20 TQ points better."
 msgstr "仅考虑链路质量，仅当发现比当前网关至少好 20 TQ 的网关时才进行切换。"
 
@@ -1034,6 +328,24 @@ msgstr "网关带宽"
 
 msgid "Advertised bandwidth for gateway server mode (e.g. 100mbit/20mbit). Download/upload, defaults upload to download/5 if omitted."
 msgstr "网关服务器模式下对外通告的带宽（例如 100mbit/20mbit）。下载/上传，若省略上传则默认为下载带宽的五分之一。"
+
+msgid "Aggregate Originator Messages"
+msgstr "聚合源节点消息"
+
+msgid "reduces overhead by collecting and aggregating originator messages in a single packet rather than many small ones"
+msgstr "将多个源节点消息合并到单个数据包中发送，减少协议开销。"
+
+msgid "Originator Interval"
+msgstr "源节点广播间隔"
+
+msgid "The value specifies the interval (milliseconds) in which batman-adv floods the network with its protocol information."
+msgstr "batman-adv 向网络广播自身协议信息的间隔时间（毫秒）。"
+
+msgid "Access Point Isolation"
+msgstr "AP 客户端隔离"
+
+msgid "Prevents one wireless client to talk to another. This setting only affects packets without any VLAN tag (untagged packets)."
+msgstr "禁止同一 AP 下的无线客户端之间直接通信。仅影响无 VLAN 标签的未标记数据包。"
 
 msgid "Log Level"
 msgstr "日志级别"
@@ -1071,11 +383,11 @@ msgstr "nc（网络编码）"
 msgid "all"
 msgstr "全部"
 
-msgid "Multicast Fanout"
-msgstr "组播扇出"
+msgid "Bonding Mode"
+msgstr "聚合模式"
 
-msgid "Max number of multicast listeners before switching to classic flooding."
-msgstr "超过该数量后将切换为广播模式。"
+msgid "When running the mesh over multiple WiFi interfaces per node batman-adv is capable of optimizing the traffic flow to gain maximum performance."
+msgstr "节点有多个无线接口时，batman-adv 可跨接口优化流量分配以获得最大吞吐量。"
 
 msgid "ELP Interval"
 msgstr "ELP 间隔"
@@ -1083,8 +395,593 @@ msgstr "ELP 间隔"
 msgid "Interval in ms for neighbor probing"
 msgstr "邻居探测的时间间隔（以毫秒为单位）"
 
-msgid "Auto Channel"
-msgstr "自动信道"
+msgid "Avoid Bridge Loops"
+msgstr "避免桥接环路"
 
-msgid "Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels."
-msgstr "纯有线模式：根据节点 IP 自动分配不重叠的信道。关闭则保留手动配置的信道。"
+msgid "In bridged LAN setups it is advisable to enable the bridge loop avoidance in order to avoid broadcast loops that can bring the entire LAN to a standstill."
+msgstr "在桥接 LAN 场景中建议启用，防止广播环路导致整个局域网瘫痪。"
+
+msgid "Distributed ARP Table"
+msgstr "分布式 ARP 表"
+
+msgid "When enabled the distributed ARP table forms a mesh-wide ARP cache that helps non-mesh clients to get ARP responses much more reliably and without much delay."
+msgstr "启用后，batman-adv 在整个 Mesh 网络范围内维护一张分布式 ARP 缓存表，使非 Mesh 客户端的 ARP 查询更快速可靠。"
+
+msgid "Fragmentation"
+msgstr "分片"
+
+msgid "The hop penalty setting allows to modify batman-adv's preference for multihop routes vs. short routes. The value is applied to the TQ of each forwarded OGM, thereby propagating the cost of an extra hop (the packet has to be received and retransmitted which costs airtime)"
+msgstr "跳数惩罚用于调整 batman-adv 对多跳路由与短路由的偏好。该值会作用于每个转发 OGM 的 TQ，从而计入额外一跳的代价（数据包需要被接收并重新发送，会占用空口时间）。"
+
+msgid "Hop Penalty"
+msgstr "跳数惩罚"
+
+msgid "Multicast Mode"
+msgstr "组播模式"
+
+msgid "Enables more efficient, group aware multicast forwarding infrastructure in batman-adv."
+msgstr "启用 batman-adv 的感知组成员的高效组播转发机制。"
+
+msgid "Multicast Fanout"
+msgstr "组播扇出"
+
+msgid "Max number of multicast listeners before switching to classic flooding."
+msgstr "超过该数量后将切换为广播模式。"
+
+msgid "Network Coding"
+msgstr "网络编码"
+
+msgid "When enabled network coding increases the WiFi throughput by combining multiple frames into a single frame, thus reducing the needed air time."
+msgstr "启用后，网络编码通过将多帧合并为单帧来提高 WiFi 吞吐量，从而减少所需的空口时间。"
+
+msgid "mesh11sd Status"
+msgstr "mesh11sd 状态"
+
+msgid "Live Status"
+msgstr "实时状态"
+
+msgid "Enable Daemon"
+msgstr "启用守护进程"
+
+msgid "Debug Level"
+msgstr "日志级别"
+
+msgid "Silent"
+msgstr "静默"
+
+msgid "Notice"
+msgstr "通知"
+
+msgid "Info"
+msgstr "详细"
+
+msgid "Debug"
+msgstr "调试"
+
+msgid "Check Interval (s)"
+msgstr "检查间隔（秒）"
+
+msgid "How often the daemon dynamically checks and updates the mesh configuration. Default: 10."
+msgstr "守护进程动态检查并更新网状配置的频率。默认：10。"
+
+msgid "Loop Interval Delta (s)"
+msgstr "循环间隔增量（秒）"
+
+msgid "Added to the check interval while a portal is answering, and on a portal node. Load of at least 0.5 per core adds one delta, at least 1.0 adds two. Set to 0 to keep every pass at the check interval. Default: 20."
+msgstr "当门户有响应时以及在门户节点上，叠加到检查间隔之上。每核负载至少 0.5 时增加一个增量，至少 1.0 时增加两个。设为 0 则每轮都保持检查间隔。默认：20。"
+
+msgid "Interface Timeout (s)"
+msgstr "接口就绪超时（秒）"
+
+msgid "Seconds to wait for a wireless interface to become ready. Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10."
+msgstr "等待无线接口就绪的秒数。最小值为 10，小于 10 的值会被守护进程强制改回 10。默认：10。"
+
+msgid "Auto Config"
+msgstr "自动配置"
+
+msgid "Automatically configure wireless interfaces for the mesh, no manual wireless config needed. When disabled, the daemon only monitors an existing mesh configuration.<br><b>Warning:</b> Incorrect manual mesh configuration can soft-brick the router.<br>Mode 2 additionally commits the auto configuration and locks the node into its initial mode; make sure the upstream connection is active before first boot if it should become a portal. Revert with: <code>mesh11sd revert_all revert</code>"
+msgstr "自动配置无线接口加入网状网络，无需手动修改 wireless 配置。禁用时，守护进程仅监控已有网状配置。<br><b>警告：</b>手动配置错误可能导致路由器变砖。<br>模式 2 还会提交自动配置并将节点锁定在初始模式；若希望其成为门户，首次启动前请确保上行连接可用。还原命令：<code>mesh11sd revert_all revert</code>"
+
+msgid "Disabled"
+msgstr "禁用"
+
+msgid "Enabled"
+msgstr "启用"
+
+msgid "Enabled and locked (commit_all)"
+msgstr "启用并锁定（commit_all）"
+
+msgid "Mesh ID Seed"
+msgstr "网状 ID 种子"
+
+msgid "Hashed to generate the actual mesh network ID. <b>Must match on all nodes.</b> Default: --__"
+msgstr "经哈希生成实际的网状网络标识。<b>必须与所有节点一致。</b>默认：--__"
+
+msgid "Mesh Encryption Key Seed"
+msgstr "网状加密密钥种子"
+
+msgid "SHA256-hashed to produce the mesh encryption key. <b>Must match on all nodes.</b>"
+msgstr "经 SHA256 哈希生成网状加密密钥。<b>必须与所有节点一致。</b>"
+
+msgid "Mesh Band"
+msgstr "网状工作频段"
+
+msgid "Wireless band used for the mesh backhaul. <b>Must match on all nodes.</b> Peer and gate nodes track the portal channel regardless of this setting."
+msgstr "用于网状回程的无线频段。<b>必须与所有节点一致。</b>对等节点和网关节点会跟踪门户信道，与此设置无关。"
+
+msgid "2.4 GHz (20 MHz)"
+msgstr "2.4 GHz（20 MHz）"
+
+msgid "2.4 GHz (40 MHz, default)"
+msgstr "2.4 GHz（40 MHz，默认）"
+
+msgid "60 GHz"
+msgstr "60 GHz"
+
+msgid "Force Radio Index"
+msgstr "指定无线网卡序号"
+
+msgid "Leave empty for auto-selection. Only needed on devices with multiple radios on the same band (e.g. enter 2 to force phy2)."
+msgstr "留空则自动选择。仅在设备有多个同频段无线网卡时需要指定（如填 2 代表 phy2）。"
+
+msgid "Multiple Mesh Interfaces"
+msgstr "允许多个网状接口"
+
+msgid "Allow more than one mesh interface to be brought up, e.g. on more than one radio. Default: disabled."
+msgstr "允许同时启用多个网状接口，例如在多个无线网卡上。默认：禁用。"
+
+msgid "Mesh Firewall Zone"
+msgstr "网状防火墙区域"
+
+msgid "Firewall zone used for the mesh, e.g. lan or guest. The wan and wan6 zones are not valid. May differ per node. Default: lan."
+msgstr "mesh 使用的防火墙区域，例如 lan 或 guest。wan 和 wan6 区域无效。各节点可以不同。默认：lan。"
+
+msgid "The wan and wan6 zones are not valid for the mesh network."
+msgstr "wan 和 wan6 区域不能用于 mesh 网络。"
+
+msgid "Country Code"
+msgstr "国家/地区代码"
+
+msgid "Overrides the country code in the wireless config (e.g. CN, US, DE). Defaults to DFS-ETSI if not set."
+msgstr "覆盖 wireless 配置中的国家代码（如 CN、US、DE）。未设置时默认使用 DFS-ETSI。"
+
+msgid "Enter a two letter country code."
+msgstr "请输入两位字母的国家代码。"
+
+msgid "Mesh Interface Base Name"
+msgstr "网状接口基础名"
+
+msgid "The first 4 alphanumeric characters are used to build the interface name m-&lt;name&gt;-0. Default: 11s, giving m-11s-0."
+msgstr "取前 4 个字母数字字符构造接口名称 m-&lt;名称&gt;-0。默认：11s，即 m-11s-0。"
+
+msgid "Use alphanumeric characters only, maximum 4."
+msgstr "只能使用字母和数字，最多 4 个字符。"
+
+msgid "Node Mode"
+msgstr "节点模式"
+
+msgid "Select the operating mode for this node in the mesh network"
+msgstr "选择节点在网状网络中的工作模式"
+
+msgid "Auto Detect (Recommended)"
+msgstr "自动检测（推荐）"
+
+msgid "Automatically detects WAN status:<br/>• WAN available = MRP (Routed Portal)<br/>• No WAN = MPE (Mesh Peer)"
+msgstr "自动检测WAN状态：<br/>• 有WAN = MRP（路由门户）<br/>• 无WAN = MPE（对等节点）"
+
+msgid "Forced Routed Portal (MRP)"
+msgstr "强制路由门户(MRP)"
+
+msgid "Forces routed portal mode:<br/>• Always provides DHCP/NAT<br/>• Must have WAN connection"
+msgstr "强制作为路由门户：<br/>• 始终提供DHCP/NAT<br/>• 必须有WAN连接"
+
+msgid "Client Equipment (CPE)"
+msgstr "客户端设备(CPE)"
+
+msgid "Peer mode, mesh as WAN:<br/>• Creates independent NAT subnet<br/>• Supports multiple IPv6 modes"
+msgstr "对等模式，网状作为WAN：<br/>• 创建独立NAT子网<br/>• 支持多种IPv6模式"
+
+msgid "Bridged Portal (MBP)"
+msgstr "桥接门户(MBP)"
+
+msgid "Bridge mode, WAN joins VXLAN:<br/>• No NAT translation<br/>• WAN port added to the vxlan bridge"
+msgstr "桥接模式，WAN加入VXLAN：<br/>• 不进行NAT<br/>• WAN口加入 vxlan 网桥"
+
+msgid "Trunk Peer Node (TPN)"
+msgstr "汇聚节点(TPN)"
+
+msgid "Special peer node:<br/>• WAN port is VXLAN endpoint<br/>• Compatible with mode 0/1/4 portals"
+msgstr "特殊对等节点：<br/>• WAN口是VXLAN端点<br/>• 兼容模式0/1/4门户"
+
+msgid "Portal Detect Watchdog"
+msgstr "门户检测看门狗"
+
+msgid "Number of check intervals a peer node can fail to detect the portal before the watchdog takes recovery action and eventually reboots the node. 0 = disabled. Default: 5."
+msgstr "对等节点连续多少个检查间隔未检测到门户后，看门狗采取恢复措施并最终重启节点。0 = 禁用。默认：5。"
+
+msgid "Portal Channel (2.4 GHz only)"
+msgstr "门户信道（仅 2.4 GHz）"
+
+msgid "Peer nodes automatically track the portal channel regardless of the mesh band."
+msgstr "对等节点会自动跟踪门户信道，与网状频段设置无关。"
+
+msgid "Use channel from wireless config"
+msgstr "使用 wireless 配置中的信道"
+
+msgid "Auto select"
+msgstr "自动选择"
+
+msgid "Channel "
+msgstr "信道 "
+
+msgid "Channel Tracking Start Interval (s)"
+msgstr "信道跟踪开始间隔（秒）"
+
+msgid "Minimum interval after which channel tracking begins on peer nodes. Leave empty for the automatic value: check interval × 8 / 3 (26 s at the default check interval)."
+msgstr "对等节点开始跟踪门户信道的最小间隔。留空使用自动值：检查间隔 × 8 / 3（默认检查间隔时为 26 秒）。"
+
+msgid "auto"
+msgstr "自动"
+
+msgid "Use Default IPv4 Address"
+msgstr "使用默认 IPv4 地址"
+
+msgid "When enabled, the portal node uses the IPv4 address from /etc/config/network. When disabled, the subnet is auto-calculated from the label MAC address."
+msgstr "启用后，门户节点使用 /etc/config/network 中定义的 IPv4 地址。禁用时，根据标签 MAC 地址自动计算子网。"
+
+msgid "Portal Selection Hysteresis"
+msgstr "门户选择迟滞"
+
+msgid "A candidate portal must beat the current portal by at least this airtime metric delta. Default: 50."
+msgstr "候选门户的空口度量必须至少优于当前门户此差值。默认：50。"
+
+msgid "CPE IPv6 Mode"
+msgstr "CPE IPv6 模式"
+
+msgid "Applies only when Node Mode is CPE (3)."
+msgstr "仅在节点模式为 CPE（3）时生效。"
+
+msgid "NAT66 (default, compatible with Android)"
+msgstr "NAT66（默认，兼容 Android）"
+
+msgid "Prefix Delegation"
+msgstr "前缀委派"
+
+msgid "Relay"
+msgstr "中继"
+
+msgid "AP Gate"
+msgstr "AP 接入点开关"
+
+msgid "Controls whether this node creates a Wi-Fi access point (SSID)."
+msgstr "控制本节点是否创建 Wi-Fi 接入点（SSID）。"
+
+msgid "Enabled on all radios"
+msgstr "在所有无线网卡上启用"
+
+msgid "Enabled only on radios not shared with mesh"
+msgstr "仅在非网状回程独占的无线网卡上启用"
+
+msgid "AP SSID"
+msgstr "AP 接入点 SSID"
+
+msgid "Base SSID for the access point. Max 22 chars with suffix enabled, 30 without. Leave empty to use the SSID from wireless config."
+msgstr "AP 的基础 SSID 名称。启用后缀时最长 22 字符，禁用时最长 30 字符。留空则使用 wireless 配置中的 SSID。"
+
+msgid "SSID Suffix"
+msgstr "SSID 后缀"
+
+msgid "Append the last 4 digits of the mesh interface MAC to the SSID to distinguish nodes."
+msgstr "在 SSID 末尾追加网状接口 MAC 地址的最后 4 位，便于区分不同节点的 AP。"
+
+msgid "AP Encryption"
+msgstr "AP 加密方式"
+
+msgid "None / OWE transition"
+msgstr "不加密 / OWE 过渡模式"
+
+msgid "SAE (WPA3)"
+msgstr "SAE（WPA3）"
+
+msgid "SAE-Mixed (WPA2+WPA3)"
+msgstr "SAE 混合（WPA2+WPA3）"
+
+msgid "WPA2 PSK"
+msgstr "WPA2 PSK"
+
+msgid "OWE — Opportunistic Wireless Encryption"
+msgstr "OWE — 机会性无线加密"
+
+msgid "AP Password"
+msgstr "AP 接入点密码"
+
+msgid "Minimum 8 characters. Ignored for None and OWE encryption."
+msgstr "最少 8 个字符。不加密和 OWE 加密时忽略。"
+
+msgid "Mesh Interface Cost"
+msgstr "网状接口代价"
+
+msgid "Interface cost of the mesh network. Range 0–65534, 0 disables path cost setting. Default: 65525."
+msgstr "网状网络的接口代价。范围 0–65534，设为 0 则禁用路径代价设置。默认：65525。"
+
+msgid "Node Mobility Level"
+msgstr "节点移动性级别"
+
+msgid "Higher levels support faster relative movement between nodes at the cost of more backhaul overhead. Default: 2."
+msgstr "级别越高，支持的节点间相对移动速度越快，但回程开销越大。默认：2。"
+
+msgid "Stationary (not recommended)"
+msgstr "固定部署（不推荐）"
+
+msgid "HWMP RTS, AQL, rapid path convergence"
+msgstr "HWMP RTS、AQL、快速路径收敛"
+
+msgid "Up to 1.5 m/s relative velocity (default)"
+msgstr "相对速度最高 1.5 m/s（默认）"
+
+msgid "Higher mobility"
+msgstr "更高移动性"
+
+msgid "PA / voice optimised (push-to-talk)"
+msgstr "PA / 语音优化（一键通）"
+
+msgid "Path Stabilisation"
+msgstr "路径稳定化"
+
+msgid "Prevents path flapping caused by multipath signal-strength jitter. Usually not needed when the mobility level is above 0. Default: disabled."
+msgstr "防止因多路径信号抖动导致路径频繁切换。移动性级别大于 0 时通常无需启用。默认：禁用。"
+
+msgid "Reactive Path Stabilisation Threshold"
+msgstr "响应式路径稳定化阈值"
+
+msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates. Default: 10."
+msgstr "不稳定的邻居路径需持续存在的检查间隔数，达到后才激活路径稳定。默认：10。"
+
+msgid "MAC Forced Forwarding"
+msgstr "MAC 强制转发"
+
+msgid "Enable MAC forced forwarding on the mesh interface. Default: enabled."
+msgstr "在网状接口上启用 MAC 强制转发。默认：启用。"
+
+msgid "Gateway Proxy ARP"
+msgstr "网关代理 ARP"
+
+msgid "Enable proxy ARP on the gateway bridge interface. Default: enabled."
+msgstr "在网关桥接接口上启用代理 ARP。默认：启用。"
+
+msgid "Leech Mode"
+msgstr "寄生模式"
+
+msgid "Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. Valid only with mobility level 0 and not on a portal node; in Auto Detect mode it has no effect while the node is acting as portal."
+msgstr "节点仅作为 AP，借用网状回程但不参与路由或转发。适用于覆盖范围内有 2 个以上对等节点、避免产生不稳定多跳路径的场景。仅在移动性级别 0 且非门户节点时有效；在自动检测模式下，节点担任门户期间此选项不起作用。"
+
+msgid "TX Power (dBm)"
+msgstr "发射功率（dBm）"
+
+msgid "Transmit power for the mesh radio. Values outside the regulatory domain are ignored. Leave empty for driver/wireless default."
+msgstr "网状无线电的发射功率。超出监管域限制的值将被忽略。留空则使用驱动/wireless 默认值。"
+
+msgid "Force Beacon Interval 100"
+msgstr "强制信标间隔 100"
+
+msgid "Force beacon interval 100 on the mesh radio instead of deriving it from the mobility level. Some drivers fail if the beacon interval is changed. Default: disabled."
+msgstr "强制网状无线电使用信标间隔 100，而非根据移动性级别推导。部分驱动在信标间隔被修改时会失效。默认：禁用。"
+
+msgid "Mesh DTIM Period"
+msgstr "网状 DTIM 周期"
+
+msgid "DTIM period in beacon intervals for the mesh interface. Normally derived dynamically from the mobility level; some drivers ignore this. Default: 2."
+msgstr "Mesh 接口的 DTIM 周期（以信标间隔为单位）。通常根据移动等级动态得出；部分驱动会忽略此设置。默认：2。"
+
+msgid "Skip swconfig MAC Walk"
+msgstr "跳过 swconfig MAC 遍历"
+
+msgid "On swconfig targets, leave bridge and port MAC addresses unchanged. DSA and switchless boards do not use this option. Default: disabled."
+msgstr "在 swconfig 目标上，不修改网桥和端口的 MAC 地址。DSA 和无交换芯片的板子不使用此选项。默认：禁用。"
+
+msgid "Enable VXLAN Tunnel"
+msgstr "启用 VXLAN 隧道"
+
+msgid "Point-to-multipoint VXLAN tunnel between the portal and all compatible peers. Requires <b>ip-full</b> and <b>vxlan</b> packages; ignored otherwise. Enabled by default when those packages are installed."
+msgstr "Portal 与所有兼容 Peer 之间的点对多点 VXLAN 隧道。需要 <b>ip-full</b> 和 <b>vxlan</b> 软件包，否则将被忽略。安装了这些软件包时默认启用。"
+
+msgid "Tunnel ID"
+msgstr "隧道 ID"
+
+msgid "VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit). Default: 69."
+msgstr "VXLAN 隧道标识符，十进制，范围 1–16777216（24 位）。默认：69。"
+
+msgid "VXLAN Tunnel IPv4 Gateway"
+msgstr "VXLAN 隧道 IPv4 网关"
+
+msgid "IPv4 gateway address for the vxlan tunnel bridge. Active only when this node becomes a portal (mode 0 or 1). Default: auto-generated."
+msgstr "vxlan 隧道桥的 IPv4 网关地址，仅在本节点成为门户（模式 0 或 1）时生效。默认：自动生成。"
+
+msgid "VXLAN Tunnel Subnet Mask"
+msgstr "VXLAN 隧道子网掩码"
+
+msgid "IPv4 subnet mask for the vxlan tunnel bridge. Active only when this node becomes a portal (mode 0 or 1). Default: 255.255.255.0."
+msgstr "vxlan 隧道桥的 IPv4 子网掩码，仅在本节点成为门户（模式 0 或 1）时生效。默认：255.255.255.0。"
+
+msgid "VXLAN Interface Cost"
+msgstr "VXLAN 接口代价"
+
+msgid "Interface cost of the vxlan tunnel network. Range 0–65534, 0 disables path cost setting. Default: 65525."
+msgstr "vxlan 隧道网络的接口代价。范围 0–65534，设为 0 则禁用路径代价设置。默认：65525。"
+
+msgid "VXLAN AP SSID"
+msgstr "VXLAN AP SSID"
+
+msgid "Base SSID for the AP attached to the vxlan tunnel. Max 22 chars with suffix, 30 without. Default: VTunnel."
+msgstr "连接到 vxlan 隧道的 AP 基础 SSID。启用后缀时最长 22 字符，禁用时最长 30 字符。默认：VTunnel。"
+
+msgid "VXLAN AP Encryption"
+msgstr "VXLAN AP 加密方式"
+
+msgid "Encryption for the AP attached to the vxlan tunnel."
+msgstr "连接到 vxlan 隧道的 AP 加密方式。"
+
+msgid "VXLAN AP Password"
+msgstr "VXLAN AP 密码"
+
+msgid "Encryption key for the vxlan-attached AP. Minimum 8 characters."
+msgstr "连接到 vxlan 隧道的 AP 加密密钥，最少 8 个字符。"
+
+msgid "Isolate VXLAN Clients"
+msgstr "隔离 VXLAN 客户端"
+
+msgid "Block forwarding between the mesh/lan zone and the vxlan zone. VXLAN clients can then only reach the portal uplink, not the mesh LAN. Default: disabled."
+msgstr "阻止 mesh/lan 区域与 vxlan 区域之间的转发。VXLAN 客户端只能访问门户上行，无法访问 mesh LAN。默认：禁用。"
+
+msgid "Move LAN Ethernet Ports to VXLAN Bridge"
+msgstr "将 LAN 以太网口移至 VXLAN 网桥"
+
+msgid "Move physical LAN ethernet ports onto the vxlan trunk bridge. Not used in CPE mode. Default: disabled."
+msgstr "将物理 LAN 以太网口移至 vxlan 汇聚网桥。CPE 模式下不使用。默认：禁用。"
+
+msgid "Reboot on Error"
+msgstr "出错时自动重启"
+
+msgid "Reboot the node when the watchdog detects IPv4 communication failure with the portal. Default: enabled."
+msgstr "当看门狗检测到与门户的 IPv4 通信失败时，自动重启本节点。默认：启用。"
+
+msgid "Stop on Error (overrides Reboot on Error)"
+msgstr "出错时停止服务（覆盖）"
+
+msgid "When the watchdog detects a portal communication failure, the daemon goes idle instead of rebooting. Useful for nodes without a reset button. Takes priority over Reboot on Error."
+msgstr "当看门狗检测到门户通信失败时，守护进程进入空闲而非重启。适用于无复位按钮的节点。此选项优先于\"出错重启\"。"
+
+msgid "Watchdog Non-volatile Log (debug only)"
+msgstr "看门狗非易失性日志（仅用于调试）"
+
+msgid "<b>Warning:</b> Writes watchdog actions to non-volatile storage (/mesh11sd_log/mesh11sd.log). Leaving this enabled long-term may cause irreparable flash wear and consume storage. <b>Disable immediately after debugging.</b>"
+msgstr "<b>警告：</b>将看门狗操作写入非易失性存储（/mesh11sd_log/mesh11sd.log）。长期启用可能导致 Flash 不可修复磨损并占用存储空间。<b>调试完成后请立即关闭。</b>"
+
+msgid "Enable AP Monitor (apmond)"
+msgstr "启用 AP 监控守护进程（apmond）"
+
+msgid "Collects AP interface data from this node and sends it to the portal. Requires uhttpd and px5g-mbedtls (or luci-ssl) packages. Default: enabled."
+msgstr "收集本节点 AP 接口数据并上报门户节点。需要安装 uhttpd 和 px5g-mbedtls（或 luci-ssl）软件包。默认：启用。"
+
+msgid "apmond CGI Directory"
+msgstr "apmond CGI 目录"
+
+msgid "Path for apmond CGI scripts when this node becomes a portal. Default: /www/cgi-bin."
+msgstr "本节点成为门户时 apmond CGI 脚本的存放路径。默认：/www/cgi-bin。"
+
+msgid "apmon Verbose Debug Log"
+msgstr "apmon 详细调试日志"
+
+msgid "Enable verbose apmon debug logging, readable with the mesh11sd read_log command. Default: disabled."
+msgstr "启用 apmon 详细调试日志，可用 mesh11sd read_log 命令查看。默认：禁用。"
+
+msgid "Log Mountpoint"
+msgstr "日志挂载点"
+
+msgid "Storage mountpoint for the mesh11sd logging system; a mesh11sd subdirectory is created there. Do not use system flash, it will cause premature flash failure. Default: /tmp."
+msgstr "mesh11sd 日志系统的存储挂载点，会在其中创建 mesh11sd 子目录。不要使用系统 Flash，会导致 Flash 提前损坏。默认：/tmp。"
+
+msgid "Max Log Entries"
+msgstr "最大日志条目数"
+
+msgid "Number of rolling log entries kept, shown by the read_log command. Default: 500."
+msgstr "保留的滚动日志条目数，由 read_log 命令显示。默认：500。"
+
+msgid "odhcpd Log Level"
+msgstr "odhcpd 日志级别"
+
+msgid "Log level for monitoring IPv6 DHCP/RA. Default: Error."
+msgstr "用于监控 IPv6 DHCP/RA 的日志级别。默认：Error。"
+
+msgid "Emergency"
+msgstr "紧急"
+
+msgid "Alert"
+msgstr "警报"
+
+msgid "Critical"
+msgstr "严重"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "wpad Debug Level"
+msgstr "wpad 调试级别"
+
+msgid "wpa_supplicant verbosity via the wpad init script. Default: Warning."
+msgstr "通过 wpad init 脚本设置的 wpa_supplicant 日志详细程度。默认：Warning。"
+
+msgid "Quiet"
+msgstr "静默"
+
+msgid "Excessive"
+msgstr "极详细"
+
+msgid "Mesh Backhaul LED"
+msgstr "网状回程 LED"
+
+msgid "LED is solid when the mesh interface is up; switches to Linux heartbeat when peers are connected. Set to <b>none</b> to disable, or enter an LED name from /sys/class/leds/ (e.g. blue:run). Default: auto (uses power/system LED)."
+msgstr "网状接口启动时 LED 常亮，有对等节点连接后变为 Linux 心跳信号。填写 <b>none</b> 禁用，或填写 /sys/class/leds/ 下的 LED 名称（如 blue:run）。默认：auto（使用电源/系统 LED）。"
+
+msgid "Manage openNDS Startup"
+msgstr "管理 openNDS 启动顺序"
+
+msgid "If openNDS is installed, mesh11sd manages its startup and synchronises nft rulesets. Disabling may cause crash loops because the openNDS gateway interface may not be ready in time. Default: enabled."
+msgstr "若安装了 openNDS，由 mesh11sd 管理其启动顺序并同步 nft 规则集。禁用可能因 openNDS 网关接口未就绪而导致崩溃循环。默认：启用。"
+
+msgid "Connect: Show All Nodes"
+msgstr "Connect：显示所有节点"
+
+msgid "When listing nodes with mesh11sd connect, also include reachable island meshes. When disabled, only nodes in this contiguous mesh are listed. Default: enabled."
+msgstr "使用 mesh11sd connect 列出节点时，同时包含可达的孤岛网状网络。禁用时仅列出本连通网状网络中的节点。默认：启用。"
+
+msgid "RSSI Threshold (dBm)"
+msgstr "RSSI 门限（dBm）"
+
+msgid "Minimum signal strength required to establish a peer link. Range: -100 to 0. Default: -63."
+msgstr "建立 Peer 链路所需的最小信号强度。范围：-100 到 0。默认：-63。"
+
+msgid "Max Peer Links"
+msgstr "最大对等链路数"
+
+msgid "Maximum number of peer links allowed per node. Default: 16."
+msgstr "每个节点允许的最大 Peer 链路数。默认：16。"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "Disabled Services"
+msgstr "禁用的服务"
+
+msgid "Services selected here will be stopped and disabled on save"
+msgstr "此处勾选的服务将在保存时被停止并禁止开机自启"
+
+msgid "Bridge + DHCP"
+msgstr "桥接 + DHCP"
+
+msgid "AP/Mesh node: WAN bridged to LAN, IP assigned by upstream router"
+msgstr "AP/Mesh 节点：WAN 桥接至 LAN，IP 由上游路由器分配"
+
+msgid "Bridge + Static IP"
+msgstr "桥接 + 静态 IP"
+
+msgid "AP/Mesh node: WAN bridged to LAN, fixed node IP"
+msgstr "AP/Mesh 节点：WAN 桥接至 LAN，固定节点 IP"
+
+msgid "PPPoE + Default"
+msgstr "PPPoE + 默认"
+
+msgid "Gateway: dial-up on this device, LAN managed by system"
+msgstr "网关：本机拨号，LAN 由系统管理"
+
+msgid "DHCP WAN + Default"
+msgstr "DHCP WAN + 默认"
+
+msgid "Gateway: WAN via DHCP, LAN managed by system"
+msgstr "网关：WAN 通过 DHCP 获取 IP，LAN 由系统管理"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "configure WAN and LAN manually"
+msgstr "手动配置 WAN 和 LAN"
