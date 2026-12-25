@@ -260,18 +260,21 @@ return view.extend({
 		o.value('pppoe', _('PPPoE'));
 		o.value('dhcp', _('Default'));
 		o.defaults = {
-			'pppoe': [{ combo_mode: 'pppoe_none' }],
-			'dhcp': [{ combo_mode: /(custom|dhcp_none)/ }],
+			'pppoe':  [{ combo_mode: 'pppoe_none' }],
+			'dhcp':   [{ combo_mode: /(custom|dhcp_none)/ }],
 			'bridge': [{ combo_mode: /(bridge_dhcp|bridge_static)/ }]
 		};
 		o.rmempty = false;
 
 		o = s.taboption('network', form.Value, 'pppoe_user', _('PPPoE Username'));
-		o.datatype = 'minlength(1)'; o.rmempty = false;
+		o.datatype = 'minlength(1)';
+		o.rmempty = false;
 		o.depends('wan_proto', 'pppoe');
 
 		o = s.taboption('network', form.Value, 'pppoe_pass', _('PPPoE Password'));
-		o.datatype = 'minlength(1)'; o.rmempty = false; o.password = true;
+		o.datatype = 'minlength(1)';
+		o.rmempty = false;
+		o.password = true;
 		o.depends('wan_proto', 'pppoe');
 
 		o = s.taboption('network', form.ListValue, 'lan_proto', _('LAN Mode'));
@@ -279,28 +282,35 @@ return view.extend({
 		o.value('static', _('Static address'));
 		o.value('none', _('Default'));
 		o.defaults = {
-			'dhcp': [{ combo_mode: 'bridge_dhcp' }],
+			'dhcp':   [{ combo_mode: 'bridge_dhcp' }],
 			'static': [{ combo_mode: 'bridge_static' }],
-			'none': [{ combo_mode: /(custom|dhcp_none|pppoe_none)/ }],
+			'none':   [{ combo_mode: /(custom|dhcp_none|pppoe_none)/ }],
 		};
 
 		o = s.taboption('network', form.Value, 'lan_ip', _('Node Static IP'),
 			_('Static IPv4 address for this node\'s LAN bridge. Must be unique per node, e.g. 192.168.2.2 / .3 / .4'));
-		o.datatype = 'ip4addr'; o.rmempty = false; o.retain = true;
+		o.datatype = 'ip4addr';
+		o.rmempty = false;
+		o.retain = true;
 		o.depends('combo_mode', 'custom');
 		o.depends('lan_proto', 'static');
 
 		o = s.taboption('network', form.Value, 'gateway', _('Gateway / DNS'),
 			_('Upstream router IP, used as the default gateway and DNS server for this node'));
-		o.datatype = 'ip4addr'; o.rmempty = false;
+		o.datatype = 'ip4addr';
+		o.rmempty = false;
 		o.depends('combo_mode', 'custom');
 		o.depends('lan_proto', 'static');
 
-		o = s.taboption('network', form.RichListValue, 'band_mode', _('Backhaul Mode'));
-		o.value('0', _('Wireless + Wired'), _(''));
-		o.value('1', _('Wired Only'), _(''));
-		o.value('2', _('mesh11sd'), _(''));
+		o = s.taboption('network', form.ListValue, 'band_mode', _('Backhaul Mode'));
+		o.value('0', _('Wireless + Wired'));
+		o.value('1', _('Wired Only'));
+		o.value('2', _('mesh11sd'));
 		o.default = '0';
+		o.onchange = function (ev, section_id, value) {
+			var li = document.querySelector('[data-tab="mesh11sd"]');
+			if (li && li.style.display !== 'none') li.querySelector('a').click();
+		};
 
 		o = s.taboption('network', form.Flag, 'enable_usteer', _('Enable usteer Smart Steering'),
 			_('Uses usteer to steer clients to the best radio for optimal performance.'));
@@ -363,17 +373,20 @@ return view.extend({
 		o = s.taboption('wireless', form.Value, 'wifi_ssid', _('WiFi SSID'));
 		o.default = info.wifi_ssid;
 		o.retain = true;
-		o.rmempty = false; o.depends('band_merge', '1');
+		o.rmempty = false;
+		o.depends('band_merge', '1');
 
 		o = s.taboption('wireless', form.Value, 'wifi_pass', _('WiFi Password'));
-		o.datatype = 'wpakey'; o.password = true;
-		o.rmempty = false; o.default = info.wifi_pass;
+		o.datatype = 'wpakey';
+		o.password = true;
+		o.rmempty = false;
 		o.retain = true;
+		o.default = info.wifi_pass;
 		o.depends('band_merge', '1');
 
 		o = s.taboption('wireless', form.Flag, 'auto_channel', _('Auto Channel'),
 			_('Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels.'));
-		o.default = o.enabled;
+		o.default = '1';
 		o.rmempty = false;
 		o.retain = true;
 		o.depends('band_mode', '1');
@@ -397,13 +410,16 @@ return view.extend({
 		o = s.taboption('mesh', form.Value, 'mesh_id', _('Mesh ID'));
 		o.depends('band_mode', '0');
 		o.retain = true;
-		o.default = info.mesh_id || 'HomeMesh'; o.rmempty = false;
+		o.rmempty = false;
+		o.default = info.mesh_id || 'HomeMesh';
 
 		o = s.taboption('mesh', form.Value, 'mesh_pass', _('Mesh Password'));
-		o.datatype = 'wpakey'; o.password = true;
-		o.depends('band_mode', '0');
+		o.datatype = 'wpakey';
+		o.password = true;
 		o.retain = true;
-		o.rmempty = false; o.default = info.mesh_pass || '';
+		o.rmempty = false;
+		o.default = info.mesh_pass || '';
+		o.depends('band_mode', '0');
 
 		o = s.taboption('mesh', form.RichListValue, 'use_batadv', _('Mesh Protocol'));
 		o.value('0', _('802.11s'), _('native — kernel mesh forwarding'));
@@ -412,10 +428,8 @@ return view.extend({
 		o.depends('band_mode', '0');
 		o.retain = true;
 		o.onchange = function (ev, section_id, value) {
-			["usteer", "batadv"].forEach(function (t) {
-				var li = document.querySelector(`[data-tab="${t}"]`);
-				if (li && li.style.display !== 'none') li.querySelector('a').click();
-			});
+			var li = document.querySelector('[data-tab="batadv"]');
+			if (li && li.style.display !== 'none') li.querySelector('a').click();
 		};
 
 		var MeshStatus = uci.get_bool('mesh_node', 'main', 'use_batadv');
@@ -487,12 +501,14 @@ return view.extend({
 		};
 
 		o = s.taboption('batadv', form.Value, 'batadv_proto', _('Batman Device'));
-		o.default = 'bat0'; o.rmempty = false;
+		o.default = 'bat0';
+		o.rmempty = false;
 		o.titleref = L.url('admin/network/network');
 		o.depends('use_batadv', '1');
 
 		o = s.taboption('batadv', form.Value, 'batadv_hardif', _('Batman Interface'));
-		o.default = 'batmesh'; o.rmempty = false;
+		o.default = 'batmesh';
+		o.rmempty = false;
 		o.depends('use_batadv', '1');
 
 		o = batadvopt(s, form.RichListValue, 'routing_algo', '', _('Routing Algorithm'),
@@ -525,7 +541,7 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'aggregated_ogms', '', _('Aggregate Originator Messages'),
 			_('reduces overhead by collecting and aggregating originator messages in a single packet rather than many small ones'));
-		o.default = o.disabled;
+		o.default = '0';
 
 		o = batadvopt(s, form.Value, 'orig_interval', '', _('Originator Interval'),
 			_('The value specifies the interval (milliseconds) in which batman-adv floods the network with its protocol information.'));
@@ -534,7 +550,7 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'ap_isolation', '', _('Access Point Isolation'),
 			_('Prevents one wireless client to talk to another. This setting only affects packets without any VLAN tag (untagged packets).'));
-		o.default = o.disabled;
+		o.default = '0';
 
 		o = batadvopt(s, form.RichListValue, 'batadv_log_level', '', _('Log Level'),
 			_('Standard warning/error messages are sent to the kernel log. Additional debug output can be enabled here.'));
@@ -552,7 +568,7 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'bonding', '', _('Bonding Mode'),
 			_('When running the mesh over multiple WiFi interfaces per node batman-adv is capable of optimizing the traffic flow to gain maximum performance.'));
-		o.default = o.disabled;
+		o.default = '0';
 
 		o = batadvopt(s, form.Value, 'elp_interval', { 'routing_algo': 'BATMAN_V' }, _('ELP Interval'),
 			_('Interval in ms for neighbor probing'));
@@ -561,15 +577,15 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'bridge_loop_avoidance', '', _('Avoid Bridge Loops'),
 			_('In bridged LAN setups it is advisable to enable the bridge loop avoidance in order to avoid broadcast loops that can bring the entire LAN to a standstill.'));
-		o.default = o.disabled;
+		o.default = '0';
 
 		o = batadvopt(s, form.Flag, 'distributed_arp_table', '', _('Distributed ARP Table'),
 			_('When enabled the distributed ARP table forms a mesh-wide ARP cache that helps non-mesh clients to get ARP responses much more reliably and without much delay.'));
-		o.default = o.enabled;
+		o.default = '1';
 
 		o = batadvopt(s, form.Flag, 'fragmentation', '', _('Fragmentation'),
 			_('The hop penalty setting allows to modify batman-adv\'s preference for multihop routes vs. short routes. The value is applied to the TQ of each forwarded OGM, thereby propagating the cost of an extra hop (the packet has to be received and retransmitted which costs airtime)'));
-		o.default = o.enabled;
+		o.default = '1';
 
 		o = batadvopt(s, form.Value, 'hop_penalty', '', _('Hop Penalty'),
 			_('The hop penalty setting allows to modify batman-adv\'s preference for multihop routes vs. short routes. The value is applied to the TQ of each forwarded OGM, thereby propagating the cost of an extra hop (the packet has to be received and retransmitted which costs airtime)'));
@@ -578,7 +594,7 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'multicast_mode', '', _('Multicast Mode'),
 			_('Enables more efficient, group aware multicast forwarding infrastructure in batman-adv.'));
-		o.default = o.enabled;
+		o.default = '1';
 
 		o = batadvopt(s, form.Value, 'multicast_fanout', { 'multicast_mode': '1' }, _('Multicast Fanout'),
 			_('Max number of multicast listeners before switching to classic flooding.'));
@@ -587,7 +603,7 @@ return view.extend({
 
 		o = batadvopt(s, form.Flag, 'network_coding', '', _('Network Coding'),
 			_('When enabled network coding increases the WiFi throughput by combining multiple frames into a single frame, thus reducing the needed air time.'));
-		o.default = o.enabled;
+		o.default = '1';
 
 		o = m11opt(s, form.DummyValue, '_m11_badge', '', '', _('mesh11sd Status'));
 		o.rawhtml = true;
@@ -841,9 +857,9 @@ return view.extend({
 		o.value('0', _('Stationary (not recommended)'));
 		o.value('1', _('HWMP RTS, AQL, rapid path convergence'));
 		o.value('2', _('Up to 1.5 m/s relative velocity (default)'));
-		o.value('3', _('Higher mobility'));
-		o.value('4', _('Higher mobility'));
-		o.value('5', _('Higher mobility'));
+		o.value('3', _('Higher mobility (medium)'));
+		o.value('4', _('Higher mobility (high)'));
+		o.value('5', _('Higher mobility (very high)'));
 		o.value('6', _('PA / voice optimised (push-to-talk)'));
 		o.default = '2';
 		o.rmempty = false;
@@ -973,8 +989,8 @@ return view.extend({
 			{ 'auto_config': '2', 'vtun_enable': '1', 'vtun_gate_encryption': '3' }
 		], _('VXLAN AP Password'),
 			_('Encryption key for the vxlan-attached AP. Minimum 8 characters.'));
-		o.password = true;
 		o.datatype = 'minlength(8)';
+		o.password = true;
 		o.optional = true;
 
 		o = m11opt(s, form.Flag, 'vtun_isolate', null, depVtun(), _('Isolate VXLAN Clients'),

@@ -719,8 +719,14 @@ msgstr "HWMP RTS、AQL、快速路径收敛"
 msgid "Up to 1.5 m/s relative velocity (default)"
 msgstr "相对速度最高 1.5 m/s（默认）"
 
-msgid "Higher mobility"
-msgstr "更高移动性"
+msgid "Higher mobility (medium)"
+msgstr "较高移动性（中）"
+
+msgid "Higher mobility (high)"
+msgstr "较高移动性（高）"
+
+msgid "Higher mobility (very high)"
+msgstr "较高移动性（极高）"
 
 msgid "PA / voice optimised (push-to-talk)"
 msgstr "PA / 语音优化（一键通）"

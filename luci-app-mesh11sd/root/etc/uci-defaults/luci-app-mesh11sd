@@ -10,5 +10,5 @@ fi
 /etc/init.d/mesh11sd enable 2>/dev/null || true
 /etc/init.d/mesh11sd stop   2>/dev/null || true
 
-rm -f /tmp/luci-indexcache* /tmp/luci-modulecache/*
+rm -f /tmp/luci-*
 exit 0

@@ -3,6 +3,7 @@
 START=99
 STOP=10
 USE_PROCD=1
+extra_command "recover" "Exit mesh11sd auto_config, restore configs and LuCI, then reboot"
 
 hash_value() { echo "v2:$1" | md5sum | awk '{print $1}'; }
 
@@ -10,16 +11,22 @@ do_network() {
 	do_lan() {
 		local stp=1
 		[ "$band_mode" = "1" ] && stp=0
+
+		if [ "$lan_proto" != "none" ]; then
+			uci -q batch <<-EOF
+				del dhcp.lan.ra
+				del dhcp.lan.ra_slaac
+				del dhcp.lan.ra_flags
+				del dhcp.lan.dhcpv6
+				del dhcp.lan.max_valid_lifetime
+				del dhcp.lan.max_preferred_lifetime
+				set dhcp.lan.ignore='1'
+			EOF
+		fi
+
 		case "$lan_proto" in
 			static)
 				uci -q batch <<-EOF
-					del dhcp.lan.ra
-					del dhcp.lan.ra_slaac
-					del dhcp.lan.ra_flags
-					del dhcp.lan.dhcpv6
-					del dhcp.lan.max_valid_lifetime
-					del dhcp.lan.max_preferred_lifetime
-					set dhcp.lan.ignore='1'
 					set network.lan.proto='static'
 					set network.lan.device='br-lan'
 					set network.lan.ipaddr='$lan_ip'
@@ -35,33 +42,33 @@ do_network() {
 				;;
 			dhcp)
 				uci -q batch <<-EOF
-					del dhcp.lan.ra
-					del dhcp.lan.ra_slaac
-					del dhcp.lan.ra_flags
-					del dhcp.lan.dhcpv6
-					del dhcp.lan.max_valid_lifetime
-					del dhcp.lan.max_preferred_lifetime
-					set dhcp.lan.ignore='1'
+					set network.lan.proto='dhcp'
+					set network.lan.device='br-lan'
 					del network.lan.ipaddr
 					del network.lan.netmask
+					del network.lan.gateway
+					del network.lan.dns
+					del network.lan.multipath
 					del network.lan.ip6assign
-					set network.lan.proto='dhcp'
 					add_list firewall.@zone[0].network='lan'
 					set network.@device[0].stp='$stp'
 				EOF
 				;;
 			none)
 				uci -q batch <<-EOF
-					del network.lan
-					set network.lan=interface
 					set network.lan.proto='static'
 					set network.lan.device='br-lan'
 					set network.lan.ipaddr='$old_lan_ip'
 					set network.lan.netmask='255.255.255.0'
+					set network.lan.ip6assign='60'
+					del network.lan.gateway
+					del network.lan.dns
+					del network.lan.multipath
 					add_list firewall.@zone[0].network='lan'
 					del dhcp.lan.ignore
-					set dhcp.lan.ra_slaac='1'
+					set dhcp.lan.dhcpv6='server'
 					set dhcp.lan.ra='server'
+					set dhcp.lan.ra_slaac='1'
 					set dhcp.lan.max_preferred_lifetime='2700'
 					set dhcp.lan.max_valid_lifetime='5400'
 					del mesh_node.main.old_lan_ip
@@ -73,32 +80,28 @@ do_network() {
 
 	do_wan() {
 		local wan_device; wan_device="$(jsonfilter -i /etc/board.json -e '@.network.wan.device')"
-		local cur_user; cur_user=$(uci -q get network.wan.username)
-		local cur_pass; cur_pass=$(uci -q get network.wan.password)
-
-		uci -q del network.wan
-		uci -q del_list network.@device[0].ports='wan'
 		case "$wan_proto" in
-			pppoe)
-				[ "$cur_user" = "$pppoe_user" ] && [ "$cur_pass" = "$pppoe_pass" ] && return
+			pppoe|dhcp)
 				uci -q batch <<-EOF
 					set network.wan=interface
-					set network.wan.device="${wan_device:=wan}"
-					set network.wan.proto='pppoe'
-					set network.wan.username="$pppoe_user"
-					set network.wan.password="$pppoe_pass"
+					set network.wan.device='${wan_device:-wan}'
+					set network.wan.proto='$wan_proto'
+					del network.wan.disabled
+					del_list network.@device[0].ports='wan'
+					del network.wan6.disabled
 				EOF
-				;;
-			dhcp)
-				uci -q batch <<-EOF
-					set network.wan=interface
-					set network.wan.device="${wan_device:=wan}"
-					set network.wan.proto='dhcp'
-				EOF
+				if [ "$wan_proto" = "pppoe" ]; then
+					uci -q set network.wan.username="$pppoe_user"
+					uci -q set network.wan.password="$pppoe_pass"
+				else
+					uci -q del network.wan.username
+					uci -q del network.wan.password
+				fi
 				;;
 			bridge)
 				uci -q batch <<-EOF
-					del network.wan6
+					set network.wan.disabled='1'
+					set network.wan6.disabled='1'
 					add_list network.@device[0].ports='wan'
 				EOF
 				;;
@@ -109,7 +112,10 @@ do_network() {
 	wan_hash=$(hash_value "${wan_proto}:${pppoe_user}:${pppoe_pass}:${combo_mode}")
 	lan_hash=$(hash_value "${band_mode}:${lan_proto}:${lan_ip}:${gateway}:${combo_mode}")
 
-	[ -n "$old_lan_ip" ] || uci -q set mesh_node.main.old_lan_ip="$(uci -q get network.lan.ipaddr)"
+	[ -n "$old_lan_ip" ] || {
+		old_lan_ip="$(uci -q get network.lan.ipaddr)"
+		uci -q set mesh_node.main.old_lan_ip="$old_lan_ip"
+	}
 	[ "$lan_hash" = "$old_lan_hash" ] || { do_lan; changed=1; }
 	[ "$wan_hash" = "$old_wan_hash" ] || { do_wan; changed=1; }
 	[ "$changed" -eq 0 ] && return 1
@@ -249,21 +255,19 @@ do_services() {
 	config_get init     main init     ''
 	config_get old_init main old_init ''
 
+	in_list() {
+		case " $1 " in *" $2 "*) return 0 ;; esac
+		return 1
+	}
 	handle_old_service() {
-		local svc="$1"
-		echo "$init" | grep -qw "$svc" && return
-		[ -x "/etc/init.d/$svc" ] && {
-			/etc/init.d/"$svc" start  2>/dev/null
-			/etc/init.d/"$svc" enable 2>/dev/null
-		}
-		uci -q del_list mesh_node.main.old_init="$svc"
+		in_list "$init" "$1" && return
+		reconcile_service "$1" 1 0
+		uci -q del_list mesh_node.main.old_init="$1"
 	}
 	handle_new_service() {
-		local svc="$1"
-		echo "$old_init" | grep -qw "$svc" && return
-		/etc/init.d/"$svc" running 2>/dev/null && /etc/init.d/"$svc" stop    2>/dev/null
-		/etc/init.d/"$svc" enabled 2>/dev/null && /etc/init.d/"$svc" disable 2>/dev/null
-		uci -q add_list mesh_node.main.old_init="$svc"
+		in_list "$old_init" "$1" && return
+		reconcile_service "$1" 0 0
+		uci -q add_list mesh_node.main.old_init="$1"
 	}
 	config_list_foreach main old_init handle_old_service
 	config_list_foreach main init     handle_new_service
@@ -309,7 +313,10 @@ exit_mesh11sd() {
 }
 
 enter_mesh11sd() {
-	local sec
+	local sec config
+	for config in mesh11sd wireless dhcp network firewall system; do
+		rm -f "/etc/config/${config}_mesh11sd_default"
+	done
 	for sec in $(uci -q show wireless | sed -n "s/^wireless\.\(mesh_radio[0-9]*\)=.*/\1/p" | sort -u); do
 		uci -q del wireless."$sec"
 	done
@@ -323,23 +330,38 @@ enter_mesh11sd() {
 	uci -q commit mesh11sd
 	uci -q set mesh_node.main.old_band_mode='2'
 	uci -q commit mesh_node
+	/etc/init.d/mesh11sd enable 2>/dev/null
 	sync; reboot
+}
+
+recover() {
+	local band_mode=1
+	if [ "$(uci -q get mesh_node.main.band_mode)" != "2" ] &&
+	   [ "$(uci -q get mesh11sd.setup.auto_config)" = "0" ]; then
+		echo "Not in mesh11sd auto_config mode, nothing to recover."
+		return 0
+	fi
+	uci -q set mesh_node.main.band_mode='1'
+	uci -q set mesh_node.main.enabled='1'
+	uci -q commit mesh_node
+	exit_mesh11sd
 }
 
 reconcile_service() {
 	local svc="$1" desired="$2" changed="$3"
 	[ -x "/etc/init.d/$svc" ] || return 0
 	if [ "$desired" = "1" ]; then
-		/etc/init.d/"$svc" enabled 2>/dev/null || /etc/init.d/"$svc" enable 2>/dev/null || true
+		/etc/init.d/"$svc" enable 2>/dev/null
 		if [ "$changed" = "1" ]; then
-			/etc/init.d/"$svc" restart 2>/dev/null || true
-		elif ! /etc/init.d/"$svc" running 2>/dev/null; then
-			/etc/init.d/"$svc" start 2>/dev/null || true
+			/etc/init.d/"$svc" restart 2>/dev/null
+		else
+			/etc/init.d/"$svc" start 2>/dev/null
 		fi
 	else
-		/etc/init.d/"$svc" running 2>/dev/null && /etc/init.d/"$svc" stop    2>/dev/null || true
-		/etc/init.d/"$svc" enabled 2>/dev/null && /etc/init.d/"$svc" disable 2>/dev/null || true
+		/etc/init.d/"$svc" stop 2>/dev/null
+		/etc/init.d/"$svc" disable 2>/dev/null
 	fi
+	return 0
 }
 
 start_service() {
