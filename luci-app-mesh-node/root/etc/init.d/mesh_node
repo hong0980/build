@@ -4,10 +4,12 @@ START=99
 STOP=10
 USE_PROCD=1
 
-hash_value() { echo "$1" | md5sum | awk '{print $1}'; }
+hash_value() { echo "v2:$1" | md5sum | awk '{print $1}'; }
 
 do_network() {
 	do_lan() {
+		local stp=1
+		[ "$band_mode" = "1" ] && stp=0
 		case "$lan_proto" in
 			static)
 				uci -q batch <<-EOF
@@ -18,7 +20,6 @@ do_network() {
 					del dhcp.lan.max_valid_lifetime
 					del dhcp.lan.max_preferred_lifetime
 					set dhcp.lan.ignore='1'
-
 					set network.lan.proto='static'
 					set network.lan.device='br-lan'
 					set network.lan.ipaddr='$lan_ip'
@@ -28,8 +29,7 @@ do_network() {
 					set network.lan.multipath='off'
 					del network.lan.dns
 					add_list network.lan.dns='$gateway'
-					del firewall.@zone[0].network
-					set network.@device[0].stp='1'
+					set network.@device[0].stp='$stp'
 				EOF
 				;;
 			dhcp)
@@ -46,6 +46,7 @@ do_network() {
 					del network.lan.ip6assign
 					set network.lan.proto='dhcp'
 					add_list firewall.@zone[0].network='lan'
+					set network.@device[0].stp='$stp'
 				EOF
 				;;
 			none)
@@ -78,13 +79,13 @@ do_network() {
 		uci -q del_list network.@device[0].ports='wan'
 		case "$wan_proto" in
 			pppoe)
-				[ "$cur_user" = "$user" ] && [ "$cur_pass" = "$pass" ] && return
+				[ "$cur_user" = "$pppoe_user" ] && [ "$cur_pass" = "$pppoe_pass" ] && return
 				uci -q batch <<-EOF
 					set network.wan=interface
 					set network.wan.device="${wan_device:=wan}"
 					set network.wan.proto='pppoe'
-					set network.wan.username="$user"
-					set network.wan.password="$pass"
+					set network.wan.username="$pppoe_user"
+					set network.wan.password="$pppoe_pass"
 				EOF
 				;;
 			dhcp)
@@ -103,20 +104,9 @@ do_network() {
 		esac
 	}
 
-	local combo_mode wan_proto lan_proto lan_ip gateway user pass \
-		  lan_hash old_lan_hash wan_hash old_wan_hash old_lan_ip changed=0
-	config_get combo_mode   main combo_mode   ''
-	config_get wan_proto    main wan_proto    ''
-	config_get lan_proto    main lan_proto    ''
-	config_get lan_ip       main lan_ip       ''
-	config_get gateway      main gateway      ''
-	config_get user         main pppoe_user   ''
-	config_get pass         main pppoe_pass   ''
-	config_get old_lan_ip   main old_lan_ip   ''
-	config_get old_lan_hash main old_lan_hash ''
-	config_get old_wan_hash main old_wan_hash ''
-	wan_hash=$(hash_value "${wan_proto}:${user}:${pass}:${combo_mode}")
-	lan_hash=$(hash_value "${lan_proto}:${lan_ip}:${gateway}:${combo_mode}")
+	local changed=0
+	wan_hash=$(hash_value "${wan_proto}:${pppoe_user}:${pppoe_pass}:${combo_mode}")
+	lan_hash=$(hash_value "${band_mode}:${lan_proto}:${lan_ip}:${gateway}:${combo_mode}")
 
 	[ -n "$old_lan_ip" ] || uci -q set mesh_node.main.old_lan_ip="$(uci -q get network.lan.ipaddr)"
 	[ "$lan_hash" = "$old_lan_hash" ] || { do_lan; changed=1; }
@@ -133,7 +123,7 @@ do_wireless() {
 		config_get mode "$iface" mode
 		[ "$mode" = "ap" ] || return
 		config_get dev  "$iface" device
-		config_get band "$dev"   band
+		config_get band "$dev" band
 		eval "key=\$key_${band} ssid=\$ssid_${band}"
 		iface_own_mac=$(cat /sys/class/net/"$iface"/address 2>/dev/null | tr -d ':')
 
@@ -166,6 +156,21 @@ do_wireless() {
 		uci -q set wireless."$dev".cell_density='0'
 		uci -q set wireless."$dev".log_level="${log_level}"
 
+		if [ "$band_mode" = "1" ] && [ "$auto_channel" = "1" ]; then
+			local ip_last="${lan_ip##*.}" chan=""
+			case "$band" in
+				2g) case $((ip_last % 3)) in
+						0) chan=1 ;; 1) chan=6 ;; 2) chan=11 ;;
+					esac ;;
+				5g) case $((ip_last % 2)) in
+						0) chan=36 ;; 1) chan=149 ;;
+					esac ;;
+			esac
+			[ -n "$chan" ] && uci -q set wireless."$dev".channel="$chan"
+			return 0
+		fi
+
+		[ "$band_mode" = "1" ] && return 0
 		[ "$mesh_radio" != "none" ] && [ "$mesh_radio" != "$band" ] && return 0
 		[ "$use_batadv" = "1" ] && mesh_fwding=0
 
@@ -188,26 +193,9 @@ do_wireless() {
 
 	local lan_mac; lan_mac=$(jsonfilter -i /etc/board.json -e '@.network.lan.macaddr' | tr -d ':')
 	[ "$band_mode" = "2" ] && return
-	local key_2g ssid_2g key_5g ssid_5g key_6g ssid_6g wifi_pass wifi_ssid log_level \
-		  mesh_hash old_mesh_hash radio_hash old_radio_hash changed=0 \
-		  mesh_id mesh_pass mesh_radio mesh_network
-	config_get key_2g         main key_2g         ''
-	config_get ssid_2g        main ssid_2g        ''
-	config_get key_5g         main key_5g         ''
-	config_get ssid_5g        main ssid_5g        ''
-	config_get key_6g         main key_6g         ''
-	config_get ssid_6g        main ssid_6g        ''
-	config_get wifi_pass      main wifi_pass      ''
-	config_get wifi_ssid      main wifi_ssid      ''
-	config_get log_level      main log_level      ''
-	config_get old_mesh_hash  main old_mesh_hash  ''
-	config_get old_radio_hash main old_radio_hash ''
-	config_get mesh_id       main mesh_id         ''
-	config_get mesh_pass     main mesh_pass       ''
-	config_get mesh_radio    main mesh_radio      ''
-	config_get mesh_network  main mesh_network    ''
+	local changed=0
 	radio_hash=$(hash_value "${ssid_2g}:${key_2g}:${ssid_5g}:${key_5g}:${ssid_6g}:${key_6g}:${wifi_pass}:${wifi_ssid}")
-	mesh_hash=$(hash_value "${mesh_id}:${mesh_pass}:${mesh_radio}:${mesh_network}:${batadv_proto}:${batadv_hardif}:${use_batadv}:${log_level}")
+	mesh_hash=$(hash_value "${band_mode}:${auto_channel}:${lan_ip}:${mesh_id}:${mesh_pass}:${mesh_radio}:${mesh_network}:${batadv_proto}:${batadv_hardif}:${use_batadv}:${log_level}")
 
 	config_load wireless
 	[ "$radio_hash" != "$old_radio_hash" ] && { config_foreach wifi_iface  wifi-iface;  changed=1; }
@@ -220,16 +208,15 @@ do_wireless() {
 }
 
 do_batadv() {
-	local batadv_hash old_batadv_hash bat0_in_bridge
-	config_get old_batadv_hash main old_batadv_hash ''
-	batadv_hash=$(hash_value "${batadv_proto}:${batadv_hardif}:${use_batadv}")
+	local batadv_hash bat0_in_bridge
+	batadv_hash=$(hash_value "${band_mode}:${batadv_proto}:${batadv_hardif}:${use_batadv}")
 	[ "$old_batadv_hash" = "$batadv_hash" ] && return 1
 	uci -q set mesh_node.main.old_batadv_hash="$batadv_hash"
 
 	cleanup_batman() {
 		local iface="$1" proto
-		[ "$iface" = "$batadv_proto" ] && return
-		[ "$iface" = "$batadv_hardif" ] && return
+		[ "$use_batadv" = "1" ] && [ "$iface" = "$batadv_proto" ] && return
+		[ "$use_batadv" = "1" ] && [ "$iface" = "$batadv_hardif" ] && return
 		config_get proto "$iface" proto
 		if [ "$proto" = 'batadv' ] || [ "$proto" = 'batadv_hardif' ]; then
 			uci -q del network."$iface"
@@ -240,6 +227,13 @@ do_batadv() {
 	config_load network
 	config_foreach cleanup_batman interface
 	if [ "$use_batadv" = "1" ]; then
+		uci -q batch <<-EOF
+			set network.${batadv_proto}=interface
+			set network.${batadv_proto}.proto='batadv'
+			set network.${batadv_hardif}=interface
+			set network.${batadv_hardif}.proto='batadv_hardif'
+			set network.${batadv_hardif}.master='${batadv_proto}'
+		EOF
 		bat0_in_bridge=$(uci -q show network.@device[0].ports 2>/dev/null | grep -c "$batadv_proto")
 		[ "${bat0_in_bridge:-0}" -eq 0 ] && \
 			uci -q add_list network.@device[0].ports="$batadv_proto"
@@ -250,6 +244,7 @@ do_batadv() {
 
 do_services() {
 	local init old_init
+	config_load mesh_node
 	config_get init     main init     ''
 	config_get old_init main old_init ''
 
@@ -274,39 +269,149 @@ do_services() {
 }
 
 do_mesh11sd() {
-	local m11_hash old_m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd)")
-	config_get old_m11_hash main old_m11_hash ''
+	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd)")
 	[ "$m11_hash" = "$old_m11_hash" ] && return 1
 	uci -q set mesh_node.main.old_m11_hash="$m11_hash"
 	return 0
 }
 
 do_usteer() {
-	local usteer_hash old_usteer_hash
+	local usteer_hash
 	usteer_hash=$(hash_value "$(uci -q show usteer)")
-	config_get old_usteer_hash main old_usteer_hash ''
 	[ "$usteer_hash" = "$old_usteer_hash" ] && return 1
 	uci -q set mesh_node.main.old_usteer_hash="$usteer_hash"
 	return 0
 }
 
+exit_mesh11sd() {
+	/etc/init.d/mesh11sd stop    2>/dev/null || true
+	/etc/init.d/mesh11sd disable 2>/dev/null || true
+	for config in wireless dhcp network firewall system; do
+		[ -f "/etc/config/${config}_mesh11sd_default" ] && \
+			cp "/etc/config/${config}_mesh11sd_default" "/etc/config/$config"
+		uci -q revert "$config"
+	done
+	uci -q set mesh11sd.setup.auto_config='0'
+	uci -q set mesh11sd.setup.enabled='0'
+	uci -q set mesh11sd.setup.commit_all='0'
+	uci -q commit mesh11sd
+	[ -f /www/cgi-bin/luci.original ] && \
+		cp /www/cgi-bin/luci.original /www/cgi-bin/luci && \
+		chmod 755 /www/cgi-bin/luci
+	for h in old_mesh_hash old_radio_hash old_lan_hash old_wan_hash \
+		old_batadv_hash old_m11_hash old_usteer_hash old_hostname old_lan_ip; do
+		uci -q del mesh_node.main.$h
+	done
+	uci -q set mesh_node.main.old_band_mode="$band_mode"
+	uci -q commit mesh_node
+	sync; reboot
+}
+
+enter_mesh11sd() {
+	local sec
+	for sec in $(uci -q show wireless | sed -n "s/^wireless\.\(mesh_radio[0-9]*\)=.*/\1/p" | sort -u); do
+		uci -q del wireless."$sec"
+	done
+	for sec in $(uci -q show network | sed -n "s/^network\.\([^.=]*\)\.proto='batadv[^']*'$/\1/p"); do
+		uci -q del network."$sec"
+		uci -q del_list network.@device[0].ports="$sec" 2>/dev/null
+	done
+	uci -q commit wireless
+	uci -q commit network
+	uci -q set mesh11sd.setup.auto_config="$m11_enable"
+	uci -q set mesh11sd.setup.enabled="$m11_enable"
+	uci -q commit mesh11sd
+	uci -q set mesh_node.main.old_band_mode='2'
+	uci -q commit mesh_node
+	sync; reboot
+}
+
+reconcile_service() {
+	local svc="$1" desired="$2" changed="$3"
+	[ -x "/etc/init.d/$svc" ] || return 0
+	if [ "$desired" = "1" ]; then
+		/etc/init.d/"$svc" enabled 2>/dev/null || /etc/init.d/"$svc" enable 2>/dev/null || true
+		if [ "$changed" = "1" ]; then
+			/etc/init.d/"$svc" restart 2>/dev/null || true
+		elif ! /etc/init.d/"$svc" running 2>/dev/null; then
+			/etc/init.d/"$svc" start 2>/dev/null || true
+		fi
+	else
+		/etc/init.d/"$svc" running 2>/dev/null && /etc/init.d/"$svc" stop    2>/dev/null || true
+		/etc/init.d/"$svc" enabled 2>/dev/null && /etc/init.d/"$svc" disable 2>/dev/null || true
+	fi
+}
+
 start_service() {
-	local band_mode batadv_proto batadv_hardif use_batadv enabled \
-		  hostname old_hostname m11_enable enable_usteer \
+	local enabled band_mode use_batadv m11_enable enable_usteer \
+		  batadv_proto batadv_hardif hostname old_hostname old_band_mode \
+		  combo_mode wan_proto lan_proto lan_ip gateway pppoe_user \
+		  pppoe_pass old_lan_ip old_lan_hash old_wan_hash key_2g ssid_2g \
+		  key_5g ssid_5g key_6g ssid_6g wifi_pass wifi_ssid log_level \
+		  old_mesh_hash old_radio_hash mesh_id mesh_pass mesh_radio \
+		  mesh_network old_batadv_hash old_m11_hash old_usteer_hash \
 		  network_changed=0 mesh11sd_changed=0 usteer_changed=0 wireless_changed=0
 
-	config_load mesh_node
-	config_get_bool enabled main enabled 0
+	uci_validate_section mesh_node mesh_node main \
+		'enabled:bool:0' \
+		'band_mode:or("0","1","2"):0' \
+		'use_batadv:bool:0' \
+		'm11_enable:bool:0' \
+		'enable_usteer:bool:0' \
+		'batadv_proto:string:bat0' \
+		'batadv_hardif:string:batmesh' \
+		'hostname:string' \
+		'old_hostname:string' \
+		'old_band_mode:string' \
+		'combo_mode:string' \
+		'wan_proto:or("pppoe","dhcp","bridge")' \
+		'lan_proto:or("static","dhcp","none")' \
+		'lan_ip:string' \
+		'gateway:string' \
+		'pppoe_user:string' \
+		'pppoe_pass:string' \
+		'old_lan_ip:string' \
+		'old_lan_hash:string' \
+		'old_wan_hash:string' \
+		'auto_channel:bool:1' \
+		'key_2g:string' \
+		'ssid_2g:string' \
+		'key_5g:string' \
+		'ssid_5g:string' \
+		'key_6g:string' \
+		'ssid_6g:string' \
+		'wifi_pass:string' \
+		'wifi_ssid:string' \
+		'log_level:string' \
+		'old_mesh_hash:string' \
+		'old_radio_hash:string' \
+		'mesh_id:string' \
+		'mesh_pass:string' \
+		'mesh_radio:string' \
+		'mesh_network:string' \
+		'old_batadv_hash:string' \
+		'old_m11_hash:string' \
+		'old_usteer_hash:string' || {
+		logger -t mesh_node "invalid config, abort"
+		return 1
+	}
 	[ "$enabled" = 1 ] || return 0
 
-	config_get band_mode     main band_mode         '0'
-	config_get batadv_proto  main batadv_proto      ''
-	config_get batadv_hardif main batadv_hardif     ''
-	config_get hostname      main hostname          ''
-	config_get old_hostname  main old_hostname      ''
-	config_get_bool use_batadv    main use_batadv    0
-	config_get_bool m11_enable    main m11_enable    0
-	config_get_bool enable_usteer main enable_usteer 0
+	case "$band_mode" in
+		1) use_batadv=0; m11_enable=0 ;;
+		2) use_batadv=0; enable_usteer=0 ;;
+		*) band_mode=0; m11_enable=0 ;;
+	esac
+
+	local usteer_desired="$enable_usteer" m11_desired=0
+	{ [ "$band_mode" = "2" ] || [ "$use_batadv" = "1" ]; } && usteer_desired=0
+	[ "$band_mode" = "2" ] && m11_desired="$m11_enable"
+
+	uci -q set usteer.@usteer[0].enabled="$usteer_desired"
+	uci -q set mesh11sd.setup.enabled="$m11_desired"
+
+	[ "$old_band_mode" = "2" ] && [ "$band_mode" != "2" ] && { exit_mesh11sd; return 0; }
+	[ "$band_mode" = "2" ] && [ "$old_band_mode" != "2" ] && { enter_mesh11sd; return 0; }
 
 	[ "$hostname" != "$old_hostname" ] && {
 		uci -q set system.@system[0].hostname="$hostname"
@@ -316,36 +421,28 @@ start_service() {
 	}
 
 	do_services
-	do_wireless
-	do_batadv   && network_changed=1
-	do_network  && network_changed=1
-	do_mesh11sd && mesh11sd_changed=1
-	do_usteer   && usteer_changed=1
-	uci -q commit
+	if [ "$band_mode" = "2" ]; then
+		do_mesh11sd && mesh11sd_changed=1
+	else
+		do_wireless
+		do_batadv   && network_changed=1
+		do_network  && network_changed=1
+		do_usteer   && usteer_changed=1
+	fi
+	uci -q set mesh_node.main.old_band_mode="$band_mode"
+	for pkg in mesh_node wireless network dhcp firewall usteer mesh11sd; do
+		uci -q commit "$pkg"
+	done
 
 	[ "$wireless_changed" = 1 ] && { wifi reload; sleep 3; }
 	[ "$network_changed"  = 1 ] && { /etc/init.d/network reload; sleep 3; }
 
-	[ "$mesh11sd_changed" = 1 ] && [ "$band_mode" = "2" ] && {
-		if [ "$m11_enable" = "1" ]; then
-			/etc/init.d/mesh11sd enable  2>/dev/null || true
-			/etc/init.d/mesh11sd restart 2>/dev/null || true
-		else
-			/etc/init.d/mesh11sd stop    2>/dev/null || true
-			/etc/init.d/mesh11sd disable 2>/dev/null || true
-		fi
-	}
-
-	[ "$usteer_changed" = 1 ] && {
-		if [ "$enable_usteer" = '1' ]; then
-			[ "$use_batadv" = "1" ] && sleep 10
-			/etc/init.d/usteer enable  2>/dev/null || true
-			/etc/init.d/usteer restart 2>/dev/null || true
-		else
-			/etc/init.d/usteer stop    2>/dev/null || true
-			/etc/init.d/usteer disable 2>/dev/null || true
-		fi
-	}
+	local m11_desired=0
+	[ "$band_mode" = "2" ] && [ "$m11_enable" = "1" ] && m11_desired=1
+	[ "$usteer_changed" = "1" ] && [ "$enable_usteer" = "1" ] && \
+		[ "$use_batadv" = "1" ] && sleep 10
+	reconcile_service mesh11sd "$m11_desired"   "$mesh11sd_changed"
+	reconcile_service usteer   "$enable_usteer" "$usteer_changed"
 }
 
 service_triggers() {

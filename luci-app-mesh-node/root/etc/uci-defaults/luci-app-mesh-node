@@ -8,7 +8,6 @@ uci -q batch <<-EOF
 EOF
 
 /etc/init.d/mesh_node enable   2>/dev/null || true
-/etc/init.d/mesh_node restart  2>/dev/null || true
 
 rm -f /tmp/luci-*
 exit 0

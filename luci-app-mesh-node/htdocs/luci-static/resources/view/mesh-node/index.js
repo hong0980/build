@@ -182,7 +182,6 @@ return view.extend({
 		s.tab('mesh', _('Mesh Backhaul'));
 		s.tab('mesh11sd', _('mesh11sd Settings'));
 		s.tab('batadv', _('batadv Settings'));
-		s.tab('usteer', _('Usteer Settings'));
 		s.tab('other', _('Other'));
 
 		o = s.taboption('network', form.Flag, 'enabled', _('Enable'));
@@ -249,9 +248,31 @@ return view.extend({
 		o.value('2', _('mesh11sd'), _(''));
 		o.default = '0';
 
+		o = s.taboption('network', form.Flag, 'enable_usteer', _('Enable usteer Smart Steering'),
+			_('Uses usteer to steer clients to the best radio for optimal performance.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.retain = true;
+		o.depends({'band_mode': /(0|1)/});
+		o.write = function (section_id, value) {
+			uci.set('mesh_node', 'main', 'enable_usteer', value);
+			uci.set('usteer', '@usteer[0]', 'enabled', value);
+			return this.super('write', [section_id, value]);
+		};
+
+		o = s.taboption('network', form.DummyValue, '_usteer_badge', _('Usteer Status'));
+		o.depends('enable_usteer', '1');
+		o.cfgvalue = function () {
+			return E('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, [
+				E('strong', { style: `color:${u_running ? '#02a546ff' : '#FF3B30'};` }, u_running ? _('Running') : _('Stopped'))
+			]);
+		};
+		o.titleref = u_running ? L.url('admin/network/usteer') : '';
+
 		o = s.taboption('wireless', form.Flag, 'band_merge', _('Dual-band Merge'),
 			_('Enabled: one SSID/password applied to both 2.4 GHz and 5 GHz %s radios.').format(info.ssid_6g ? ' 6 GHz' : ''));
 		o.default = '0';
+		o.retain = true;
 		o.depends('band_mode', /(0|1)/);
 
 		o = s.taboption('wireless', form.ListValue, 'log_level', _('Hostapd Log Level'),
@@ -262,6 +283,7 @@ return view.extend({
 		o.value('3', _('Notification'));
 		o.value('4', _('Warning'));
 		o.default = '4';
+		o.retain = true;
 		o.depends('band_mode', /(0|1)/);
 
 		var BAND_DEFS = [
@@ -276,6 +298,7 @@ return view.extend({
 				_('Must exactly match the main router SSID to enable seamless roaming'));
 			o.default = band.ssid || 'HomeWiFi';
 			o.rmempty = false;
+			o.retain = true;
 			o.depends('band_merge', '0');
 
 			o = s.taboption('wireless', form.Value, 'key_' + band.key, _('%s WiFi Password').format(band.label),
@@ -283,18 +306,27 @@ return view.extend({
 			o.datatype = 'wpakey';
 			o.password = true;
 			o.rmempty = false;
+			o.retain = true;
 			o.default = band.pass || '';
 			o.depends('band_merge', '0');
 		});
 
 		o = s.taboption('wireless', form.Value, 'wifi_ssid', _('WiFi SSID'));
 		o.default = info.wifi_ssid;
+		o.retain = true;
 		o.rmempty = false; o.depends('band_merge', '1');
 
 		o = s.taboption('wireless', form.Value, 'wifi_pass', _('WiFi Password'));
 		o.datatype = 'wpakey'; o.password = true;
 		o.rmempty = false; o.default = info.wifi_pass;
 		o.depends('band_merge', '1');
+
+		o = s.taboption('wireless', form.Flag, 'auto_channel', _('Auto Channel'),
+			_('Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels.'));
+		o.default = o.enabled;
+		o.rmempty = false;
+		o.retain = true;
+		o.depends('band_mode', '1');
 
 		o = s.taboption('mesh', form.RichListValue, 'mesh_radio', _('Mesh Backhaul Band'),
 			_('Select the radio band used for the 802.11s mesh backhaul link.'));
@@ -303,20 +335,24 @@ return view.extend({
 		if (info.ssid_6g) o.value('6g', _('6 GHz'));
 		o.value('none', _('All bands'), _('all radios participate in the mesh'));
 		o.default = '5g';
+		o.retain = true;
 		o.depends('band_mode', '0');
 
 		o = s.taboption('mesh', widgets.NetworkSelect, 'mesh_network', _('Mesh Network'),
 			_('Choose the network(s) you want to attach to this wireless interface or fill out the <em>custom</em> field to define a new network.'));
 		o.default = 'lan';
+		o.retain = true;
 		o.depends('band_mode', '0');
 
 		o = s.taboption('mesh', form.Value, 'mesh_id', _('Mesh ID'));
 		o.depends('band_mode', '0');
+		o.retain = true;
 		o.default = info.mesh_id || 'HomeMesh'; o.rmempty = false;
 
 		o = s.taboption('mesh', form.Value, 'mesh_pass', _('Mesh Password'));
 		o.datatype = 'wpakey'; o.password = true;
 		o.depends('band_mode', '0');
+		o.retain = true;
 		o.rmempty = false; o.default = info.mesh_pass || '';
 
 		o = s.taboption('mesh', form.RichListValue, 'use_batadv', _('Mesh Protocol'));
@@ -324,6 +360,7 @@ return view.extend({
 		o.value('1', _('batman-adv'), _('802.11s backhaul + batadv L2 routing'));
 		o.default = '0';
 		o.depends('band_mode', '0');
+		o.retain = true;
 		o.onchange = function (ev, section_id, value) {
 			["usteer", "batadv"].forEach(function (t) {
 				var li = document.querySelector(`[data-tab="${t}"]`);
@@ -335,6 +372,7 @@ return view.extend({
 		o = s.taboption('mesh', form.Button, '_mesh_status_btn', _('Mesh Status'));
 		o.inputtitle = MeshStatus ? _('Mesh Status (batman-adv)') : _('Mesh Status (802.11s)');
 		o.depends('band_mode', '0'); o.inputstyle = 'positive';
+		o.retain = true;
 		o.onclick = function (ev, section_id) {
 			var sep = '='.repeat(72), text = '';
 			var proto = s.formvalue(section_id, 'batadv_proto') || 'bat0';
@@ -802,223 +840,28 @@ return view.extend({
 		o.optional = true;
 		o.placeholder = '20';
 
-		o = s.taboption('usteer', form.Flag, 'enable_usteer', _('Enable usteer Smart Steering'),
-			_('Uses usteer to steer clients to the best radio for optimal performance.'));
-		o.default = '0'; o.rmempty = false;
-		o.depends('use_batadv', '0');
-		o.write = function (section_id, value) {
-			uci.set('usteer', '@usteer[0]', 'enabled', value);
-			return this.super('write', [section_id, value]);
-		};
-
-		o = usteeropt(s, form.DummyValue, '_usteer_badge', _('Usteer Status'));
-		o.rawhtml = true;
-		o.cfgvalue = function () {
-			return E('span', { style: 'display:inline-flex;align-items:center;gap:8px;' }, [
-				E('strong', { style: `color:${u_running ? '#02a546ff' : '#FF3B30'};` }, u_running ? _('Running') : _('Stopped'))
-			]);
-		};
-
-		o = usteeropt(s, form.Flag, 'syslog', _('Log messages to syslog'), _('default true'));
-		o.default = '1'; o.rmempty = false;
-
-		o = usteeropt(s, form.Flag, 'local_mode', _('Local mode'),
-			_('Disable network communication') + ' (' + _('default false') + ')');
-		o.default = '0'; o.rmempty = false;
-
-		o = usteeropt(s, form.Flag, 'ipv6', _('IPv6 mode'),
-			_('Use IPv6 for remote exchange') + ' (' + _('default false') + ')');
-		o.default = '0'; o.rmempty = false;
-
-		o = usteeropt(s, form.ListValue, 'debug_level', _('Debug level'));
-		o.value('0', _('Fatal'));
-		o.value('1', _('Info'));
-		o.value('2', _('Verbose'));
-		o.value('3', _('Some debug'));
-		o.value('4', _('Network packet info'));
-		o.value('5', _('All debug messages'));
-		o.default = '0'; o.rmempty = false;
-
-		o = usteeropt(s, form.Value, 'max_neighbor_reports', _('Max neighbor reports'),
-			_('Maximum number of neighbor reports set for a node'));
-		o.placeholder = 8;
-
-		o = usteeropt(s, form.Value, 'sta_block_timeout', _('Sta block timeout'),
-			_('Maximum amount of time (ms) a station may be blocked due to policy decisions'));
-		o.placeholder = 30000;
-
-		o = usteeropt(s, form.Value, 'local_sta_timeout', _('Local sta timeout'),
-			_('Maximum amount of time (ms) a local unconnected station is tracked'));
-		o.placeholder = 120000;
-
-		o = usteeropt(s, form.Value, 'measurement_report_timeout', _('Measurement report timeout'),
-			_('Maximum amount of time (ms) a measurement report is stored'));
-		o.placeholder = 120000;
-
-		o = usteeropt(s, form.Value, 'local_sta_update', _('Local sta update'),
-			_('Local station information update interval (ms)'));
-		o.placeholder = 1000;
-
-		o = usteeropt(s, form.Value, 'max_retry_band', _('Max retry band'),
-			_('Maximum number of consecutive times a station may be blocked by policy'));
-		o.placeholder = 5;
-
-		o = usteeropt(s, form.Value, 'seen_policy_timeout', _('Seen policy timeout'),
-			_('Maximum idle time of a station entry (ms) to be considered for policy decisions'));
-		o.placeholder = 30000;
-
-		o = usteeropt(s, form.Value, 'load_balancing_threshold', _('Load balancing threshold'),
-			_('Minimum number of stations delta between APs before load balancing policy is active'));
-		o.placeholder = 0;
-
-		o = usteeropt(s, form.Value, 'band_steering_threshold', _('Band steering threshold'),
-			_('Minimum number of stations delta between bands before band steering policy is active'));
-		o.placeholder = 5;
-
-		o = usteeropt(s, form.Value, 'remote_update_interval', _('Remote update interval'),
-			_('Interval (ms) between sending state updates to other APs'));
-		o.placeholder = 1000;
-
-		o = usteeropt(s, form.Value, 'remote_node_timeout', _('Remote node timeout'),
-			_('Number of remote update intervals after which a remote-node is deleted'));
-		o.placeholder = 10;
-
-		o = usteeropt(s, form.Flag, 'assoc_steering', _('Assoc steering'),
-			_('Allow rejecting assoc requests for steering purposes') + ' (' + _('default false') + ')');
-		o.default = '0';
-
-		o = usteeropt(s, form.Flag, 'probe_steering', _('Probe steering'),
-			_('Allow ignoring probe requests for steering purposes') + ' (' + _('default false') + ')');
-		o.default = '0';
-
-		o = usteeropt(s, form.Value, 'min_connect_snr', _('Min connect SNR'),
-			_('Minimum signal-to-noise ratio or signal level (dBm) to allow connections'));
-		o.placeholder = 0; o.datatype = 'integer';
-
-		o = usteeropt(s, form.Value, 'min_snr', _('Min SNR'),
-			_('Minimum signal-to-noise ratio or signal level (dBm) to remain connected'));
-		o.placeholder = 0; o.datatype = 'integer';
-
-		o = usteeropt(s, form.Value, 'min_snr_kick_delay', _('Min SNR kick delay'),
-			_('Timeout after which a station with SNR < min_SNR will be kicked'));
-		o.placeholder = 5000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'steer_reject_timeout', _('Steer reject timeout'),
-			_('Timeout (ms) for which a client will not be steered after rejecting a BSS-transition-request'));
-		o.placeholder = 60000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_process_timeout', _('Roam process timeout'),
-			_('Timeout (in ms) after which a association following a disassociation is not seen as a roam'));
-		o.placeholder = 5000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_scan_snr', _('Roam scan SNR'),
-			_('Minimum signal-to-noise ratio or signal level (dBm) before attempting to trigger client scans for roam'));
-		o.placeholder = 0; o.datatype = 'integer';
-
-		o = usteeropt(s, form.Value, 'roam_scan_tries', _('Roam scan tries'),
-			_('Maximum number of client roaming scan trigger attempts'));
-		o.placeholder = 3; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_scan_timeout', _('Roam scan timeout'),
-			_('Retry scanning when roam_scan_tries is exceeded after this timeout (in ms).') +
-			_(' In case this option is disabled, the client is kicked instead'));
-		o.placeholder = 0; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_scan_interval', _('Roam scan interval'),
-			_('Minimum time (ms) between client roaming scan trigger attempts'));
-		o.placeholder = 10000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_trigger_snr', _('Roam trigger SNR'),
-			_('Minimum signal-to-noise ratio or signal level (dBm) before attempting to trigger forced client roaming'));
-		o.placeholder = 0; o.datatype = 'integer';
-
-		o = usteeropt(s, form.Value, 'roam_trigger_interval', _('Roam trigger interval'),
-			_('Minimum time (ms) between client roaming trigger attempts'));
-		o.placeholder = 60000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'roam_kick_delay', _('Roam kick delay'),
-			_('Timeout (ms) for client roam requests. usteer will kick the client after this times out.'));
-		o.placeholder = 10000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'signal_diff_threshold', _('Signal diff threshold'),
-			_('Minimum signal strength difference until AP steering policy is active'));
-		o.placeholder = 0; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'initial_connect_delay', _('Initial connect delay'),
-			_('Initial delay (ms) before responding to probe requests (to allow other APs to see packets as well)'));
-		o.placeholder = 0; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Flag, 'load_kick_enabled', _('Load kick enabled'),
-			_('Enable kicking client on excessive channel load') + ' (' + _('default false') + ')');
-		o.default = '0';
-
-		o = usteeropt(s, form.Value, 'load_kick_threshold', _('Load kick threshold'),
-			_('Minimum channel load (%) before kicking clients'));
-		o.placeholder = 75; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'load_kick_delay', _('Load kick delay'),
-			_('Minimum amount of time (ms) that channel load is above threshold before starting to kick clients'));
-		o.placeholder = 10000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'load_kick_min_clients', _('Load kick min clients'),
-			_('Minimum number of connected clients before kicking based on channel load'));
-		o.placeholder = 10; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'load_kick_reason_code', _('Load kick reason code'),
-			_('Reason code on client kick based on channel load.'));
-		o.placeholder = 5; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'band_steering_interval', _('Band steering interval'),
-			_('Attempting to steer clients to a higher frequency-band every n ms. A value of 0 disables band-steering.'));
-		o.placeholder = 120000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'band_steering_min_snr', _('Band steering min SNR'),
-			_('Minimal SNR or absolute signal a device has to maintain over band_steering_interval to be steered to a higher frequency band.'));
-		o.placeholder = -60; o.datatype = 'integer';
-
-		o = usteeropt(s, form.Value, 'link_measurement_interval', _('Link measurement interval'),
-			_('Interval (ms) the device is sent a link-measurement request to help assess the bi-directional link quality.') +
-			_('Setting the interval to 0 disables link-measurements.'));
-		o.placeholder = 30000; o.datatype = 'uinteger';
-
-		o = usteeropt(s, form.Value, 'node_up_script', _('Node up script'),
-			_('Script to run after bringing up a node'));
-		o.datatype = 'string';
-
-		o = usteeropt(s, form.MultiValue, 'event_log_types', _('Event log types'),
-			_('Message types to include in log.'));
-		o.value('probe_req_accept');
-		o.value('probe_req_deny');
-		o.value('auth_req_accept');
-		o.value('auth_req_deny');
-		o.value('assoc_req_accept');
-		o.value('assoc_req_deny');
-		o.value('load_kick_trigger');
-		o.value('load_kick_reset');
-		o.value('load_kick_min_clients');
-		o.value('load_kick_no_client');
-		o.value('load_kick_client');
-		o.value('signal_kick');
-		o.datatype = 'list(string)';
-
 		o = s.taboption('other', form.Value, 'hostname', _('Hostname'));
 		o.datatype = 'hostname';
 		if (info.lanMac) o.default = 'OpenWrt-' + info.lanMac.replace(/:/g, '').slice(-6).toUpperCase();
 
 		o = s.taboption('other', form.MultiValue, 'init', _('Disabled Services'),
 			_('Services selected here will be stopped and disabled on save'));
+		o.default = ['arpbind', 'dnsmasq', 'miniupnpd', 'odhcpd'];
 		var PROTECTED = new Set([
-			'boot', 'bootcount', 'bridger', 'cron', 'done', 'dropbear', 'fstab', 'gpio_switch',
-			'led', 'log', 'mesh_node', 'network', 'openssl', 'packet_steering',
-			'radius', 'rpcd', 'sysctl', 'sysfixtime', 'sysntpd', 'system', 'ttyd',
-			'ubihealthd', 'ucitrack', 'uhttpd', 'umount', 'urandom_seed', 'urngd', 'usteer', 'wpad'
+			'boot', 'bootcount', 'bridger', 'cron', 'done', 'dropbear', 'fstab',
+			'gpio_switch', 'led', 'log', 'mesh11sd', 'mesh_node', 'network',
+			'openssl', 'packet_steering', 'radius', 'rpcd', 'sysctl', 'sysfixtime',
+			'sysntpd', 'system', 'ttyd', 'ubihealthd', 'ucitrack', 'uhttpd',
+			'umount', 'urandom_seed', 'urngd', 'usteer', 'wpad'
 		]);
+
 		fs.list('/etc/init.d').then(function (entries) {
-			entries.filter(function (e) { return e.name[0] !== '.' && !PROTECTED.has(e.name); })
-				.map(function (e) { return e.name; }).sort()
+			entries
+				.filter(function (e) { return e.name[0] !== '.' && !PROTECTED.has(e.name); })
+				.map(function (e) { return e.name; })
+				.sort()
 				.forEach(function (name) { o.value(name, name); });
 		});
-		// o.default = 'arpbind dnsmasq firewall miniupnpd odhcpd';
 
 		var origParse = m.parse.bind(m);
 		m.parse = function () {
