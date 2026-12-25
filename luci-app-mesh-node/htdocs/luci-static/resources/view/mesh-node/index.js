@@ -69,8 +69,10 @@ function showMeshModal(title, text) {
 
 function m11opt(s, widget, name, section, conditions = '', title, desc) {
 	var o = s.taboption('mesh11sd', widget, name, title, desc);
-	o.uciconfig = 'mesh11sd'; o.ucisection = section || 'setup';
+	o.uciconfig = 'mesh11sd';
+	o.ucisection = section || 'setup';
 	o.ucioption = name;
+	o.retain = true;
 
 	var base = { 'mesh_node.main.band_mode': '2' };
 	(Array.isArray(conditions) ? conditions : [conditions]).forEach(function (cond) {
@@ -82,6 +84,7 @@ function m11opt(s, widget, name, section, conditions = '', title, desc) {
 
 function batadvopt(s, widget, name, conditions = '', title, desc) {
 	var o = s.taboption('batadv', widget, name, title, desc);
+	o.retain = true;
 	var uciKey = name === 'batadv_log_level' ? 'log_level' : name;
 	o.load = function (section_id) {
 		var proto = uci.get('mesh_node', section_id, 'batadv_proto');
@@ -99,14 +102,6 @@ function batadvopt(s, widget, name, conditions = '', title, desc) {
 		'mesh_node.main.use_batadv': '1',
 		...Object.assign({}, ...[conditions])
 	});
-	return o;
-}
-
-function usteeropt(s, widget, name, title, desc) {
-	var o = s.taboption('usteer', widget, name, title, desc);
-	o.depends('mesh_node.main.enable_usteer', '1');
-	o.uciconfig = 'usteer'; o.ucisection = '@usteer[0]';
-	o.ucioption = name;
 	return o;
 }
 
@@ -254,11 +249,6 @@ return view.extend({
 		o.rmempty = false;
 		o.retain = true;
 		o.depends({'band_mode': /(0|1)/});
-		o.write = function (section_id, value) {
-			uci.set('mesh_node', 'main', 'enable_usteer', value);
-			uci.set('usteer', '@usteer[0]', 'enabled', value);
-			return this.super('write', [section_id, value]);
-		};
 
 		o = s.taboption('network', form.DummyValue, '_usteer_badge', _('Usteer Status'));
 		o.depends('enable_usteer', '1');
@@ -319,6 +309,7 @@ return view.extend({
 		o = s.taboption('wireless', form.Value, 'wifi_pass', _('WiFi Password'));
 		o.datatype = 'wpakey'; o.password = true;
 		o.rmempty = false; o.default = info.wifi_pass;
+		o.retain = true;
 		o.depends('band_merge', '1');
 
 		o = s.taboption('wireless', form.Flag, 'auto_channel', _('Auto Channel'),

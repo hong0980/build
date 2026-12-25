@@ -1082,3 +1082,9 @@ msgstr "ELP 间隔"
 
 msgid "Interval in ms for neighbor probing"
 msgstr "邻居探测的时间间隔（以毫秒为单位）"
+
+msgid "Auto Channel"
+msgstr "自动信道"
+
+msgid "Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels."
+msgstr "纯有线模式：根据节点 IP 自动分配不重叠的信道。关闭则保留手动配置的信道。"

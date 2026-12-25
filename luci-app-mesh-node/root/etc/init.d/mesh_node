@@ -29,6 +29,7 @@ do_network() {
 					set network.lan.multipath='off'
 					del network.lan.dns
 					add_list network.lan.dns='$gateway'
+					add_list firewall.@zone[0].network='lan'
 					set network.@device[0].stp='$stp'
 				EOF
 				;;
@@ -318,7 +319,6 @@ enter_mesh11sd() {
 	done
 	uci -q commit wireless
 	uci -q commit network
-	uci -q set mesh11sd.setup.auto_config="$m11_enable"
 	uci -q set mesh11sd.setup.enabled="$m11_enable"
 	uci -q commit mesh11sd
 	uci -q set mesh_node.main.old_band_mode='2'
@@ -349,7 +349,7 @@ start_service() {
 		  pppoe_pass old_lan_ip old_lan_hash old_wan_hash key_2g ssid_2g \
 		  key_5g ssid_5g key_6g ssid_6g wifi_pass wifi_ssid log_level \
 		  old_mesh_hash old_radio_hash mesh_id mesh_pass mesh_radio \
-		  mesh_network old_batadv_hash old_m11_hash old_usteer_hash \
+		  mesh_network old_batadv_hash old_m11_hash old_usteer_hash auto_channel \
 		  network_changed=0 mesh11sd_changed=0 usteer_changed=0 wireless_changed=0
 
 	uci_validate_section mesh_node mesh_node main \
@@ -409,6 +409,8 @@ start_service() {
 
 	uci -q set usteer.@usteer[0].enabled="$usteer_desired"
 	uci -q set mesh11sd.setup.enabled="$m11_desired"
+	uci -q commit usteer
+	uci -q commit mesh11sd
 
 	[ "$old_band_mode" = "2" ] && [ "$band_mode" != "2" ] && { exit_mesh11sd; return 0; }
 	[ "$band_mode" = "2" ] && [ "$old_band_mode" != "2" ] && { enter_mesh11sd; return 0; }
@@ -437,12 +439,8 @@ start_service() {
 	[ "$wireless_changed" = 1 ] && { wifi reload; sleep 3; }
 	[ "$network_changed"  = 1 ] && { /etc/init.d/network reload; sleep 3; }
 
-	local m11_desired=0
-	[ "$band_mode" = "2" ] && [ "$m11_enable" = "1" ] && m11_desired=1
-	[ "$usteer_changed" = "1" ] && [ "$enable_usteer" = "1" ] && \
-		[ "$use_batadv" = "1" ] && sleep 10
-	reconcile_service mesh11sd "$m11_desired"   "$mesh11sd_changed"
-	reconcile_service usteer   "$enable_usteer" "$usteer_changed"
+	reconcile_service mesh11sd "$m11_desired"    "$mesh11sd_changed"
+	reconcile_service usteer   "$usteer_desired" "$usteer_changed"
 }
 
 service_triggers() {
