@@ -97,7 +97,7 @@
 	EOF
 	chmod +x "${STATE_DIR}/dhcp-probe.sh"
 
-	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -x "hostname:${HOST_TAG}" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
+	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -x "hostname:${HOST_TAG}" -x "lease:3600" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
 
 	GW=""
 	MASK="255.255.255.0"
@@ -135,7 +135,7 @@
 	ip addr add "${PICKED}/${CIDR}" dev "$DEV" 2>/dev/null || true
 
 	rm -f "$ENV_FILE"
-	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -r "$PICKED" -x "hostname:${HOST_TAG}" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
+	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -r "$PICKED" -x "hostname:${HOST_TAG}" -x "lease:3600" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
 
 	printf "SUGGEST_IP=%s\nGW=%s\nMASK=%s\n" "$PICKED" "$GW" "$MASK" > "$STATE_DIR/suggested.env"
 	LEASE_IP=""
