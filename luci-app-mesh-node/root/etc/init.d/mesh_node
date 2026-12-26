@@ -7,6 +7,32 @@ extra_command "recover" "Exit mesh11sd auto_config, restore configs and LuCI, th
 
 hash_value() { echo "v2:$1" | md5sum | awk '{print $1}'; }
 
+ensure_lan_ip() {
+	local i
+	case "$combo_mode" in
+		bridge_*) ;;
+		*) return 0 ;;
+	esac
+
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		if [ "$lan_proto" = "static" ]; then
+			ip -4 -o addr show dev br-lan 2>/dev/null | awk '{print $4}' | \
+				grep -Fxq "${lan_ip}/24" && return 0
+		else
+			ip -4 -o addr show dev br-lan 2>/dev/null | \
+				grep -q 'inet ' && return 0
+		fi
+		[ "$i" = 5 ] && ifup lan
+		sleep 1
+	done
+
+	[ -n "$lan_ip" ] && [ "${lan_ip%.*}" = "${gateway%.*}" ] && \
+		ip addr add "${lan_ip}/24" dev br-lan 2>/dev/null
+	[ -n "$gateway" ] && \
+		ip route replace default via "$gateway" dev br-lan 2>/dev/null
+	return 0
+}
+
 do_network() {
 	do_lan() {
 		local stp=1
@@ -36,7 +62,6 @@ do_network() {
 					set network.lan.multipath='off'
 					del network.lan.dns
 					add_list network.lan.dns='$gateway'
-					add_list firewall.@zone[0].network='lan'
 					set network.@device[0].stp='$stp'
 				EOF
 				;;
@@ -50,7 +75,6 @@ do_network() {
 					del network.lan.dns
 					del network.lan.multipath
 					del network.lan.ip6assign
-					add_list firewall.@zone[0].network='lan'
 					set network.@device[0].stp='$stp'
 				EOF
 				;;
@@ -64,7 +88,6 @@ do_network() {
 					del network.lan.gateway
 					del network.lan.dns
 					del network.lan.multipath
-					add_list firewall.@zone[0].network='lan'
 					del dhcp.lan.ignore
 					set dhcp.lan.dhcpv6='server'
 					set dhcp.lan.ra='server'
@@ -460,6 +483,7 @@ start_service() {
 
 	[ "$wireless_changed" = 1 ] && { wifi reload; sleep 3; }
 	[ "$network_changed"  = 1 ] && { /etc/init.d/network reload; sleep 3; }
+	ensure_lan_ip
 
 	reconcile_service mesh11sd "$m11_desired"    "$mesh11sd_changed"
 	reconcile_service usteer   "$usteer_desired" "$usteer_changed"

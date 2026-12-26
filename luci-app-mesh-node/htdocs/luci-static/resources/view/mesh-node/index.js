@@ -261,6 +261,18 @@ return view.extend({
 			if (lEl) lEl.setValue(combo.lan_proto);
 			var wEl = s.getUIElement(section_id, 'wan_proto');
 			if (wEl) wEl.setValue(combo.wan_proto);
+			var iEl = s.getUIElement(section_id, 'init');
+			if (iEl) {
+				var cur = iEl.getValue() || [];
+				var apSvcs = ['firewall', 'odhcpd', 'miniupnpd', 'dnsmasq'];
+				if (value.indexOf('bridge_') === 0)
+					apSvcs.forEach(function (name) {
+						if (cur.indexOf(name) < 0) cur.push(name);
+					});
+				else
+					cur = cur.filter(function (name) { return apSvcs.indexOf(name) < 0; });
+				iEl.setValue(cur);
+			}
 		};
 
 		o = s.taboption('network', form.ListValue, 'wan_proto', _('WAN Protocol'));
@@ -399,7 +411,6 @@ return view.extend({
 		o = s.taboption('wireless', form.Flag, 'auto_channel', _('Auto Channel'),
 			_('Wired-only mode: assign non-overlapping channels automatically by node IP. Disable to keep manually configured channels.'));
 		o.default = '1';
-		o.rmempty = false;
 		o.retain = true;
 		o.depends('band_mode', '1');
 
@@ -1135,8 +1146,6 @@ return view.extend({
 
 		o = s.taboption('other', form.MultiValue, 'init', _('Disabled Services'),
 			_('Services selected here will be stopped and disabled on save'));
-		o.default = ['arpbind', 'dnsmasq', 'miniupnpd', 'odhcpd'];
-		o.rmempty = false
 		var PROTECTED = new Set([
 			'boot', 'bootcount', 'bridger', 'cron', 'done', 'dropbear', 'fstab',
 			'gpio_switch', 'led', 'log', 'mesh11sd', 'mesh_node', 'network',
