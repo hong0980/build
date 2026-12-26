@@ -991,3 +991,9 @@ msgstr "自定义"
 
 msgid "configure WAN and LAN manually"
 msgstr "手动配置 WAN 和 LAN"
+
+msgid "detected free address"
+msgstr "检测到的空闲地址"
+
+msgid "detected upstream gateway"
+msgstr "检测到的上级网关"

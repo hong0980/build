@@ -1,0 +1,150 @@
+#!/bin/sh
+(
+	set -u
+
+	DEV="${DEVICE:-br-lan}"
+	STATE_DIR="/tmp/ap_temp_lan"
+	UP_LOCK_DIR="${STATE_DIR}/lock-up"
+	DOWN_LOCK_DIR="${STATE_DIR}/lock-down"
+	ENV_FILE="${STATE_DIR}/upstream.env"
+	HOST_TAG="ap-temp-$(cat /proc/sys/kernel/hostname 2>/dev/null || echo openwrt)"
+
+	cleanup_temp_ip() {
+	  prefix="${1:-}"
+	  main_ips=$(uci -q get network.lan.ipaddr || true)
+	  [ -n "$main_ips" ] || return
+	  main_prefix="${main_ips%% *}"
+	  main_prefix="${main_prefix%.*}"
+	  ip -4 -o addr show dev "$DEV" 2>/dev/null | awk '{print $4}' | while IFS=/ read -r addr cidr; do
+	    [ -n "$addr" ] || continue
+	    case " $main_ips " in
+	      *" $addr "*) continue ;;
+	    esac
+	    if [ -n "$prefix" ]; then
+	      case "$addr" in
+	        "${prefix}."*) ip addr del "${addr}/${cidr}" dev "$DEV" 2>/dev/null || true ;;
+	      esac
+	    else
+	      case "$addr" in
+	        127.*) ;;
+	        "${main_prefix}."*) ;;
+	        *) ip addr del "${addr}/${cidr}" dev "$DEV" 2>/dev/null || true ;;
+	      esac
+	    fi
+	  done
+	}
+
+	mask_to_cidr() {
+	  case "${1:-255.255.255.0}" in
+	    255.255.255.0) echo 24 ;;
+	    255.255.255.128) echo 25 ;;
+	    255.255.254.0) echo 23 ;;
+	    255.255.0.0) echo 16 ;;
+	    *) echo 24 ;;
+	  esac
+	}
+
+	ip_in_use() {
+	  cand="$1"
+	  [ "$cand" = "$GW" ] && return 0
+	  echo "$CUR_IPS" | grep -qx "$cand" && return 0
+	  ip neigh show dev "$DEV" 2>/dev/null | awk '$3 == "lladdr" {print $1}' | grep -qx "$cand" && return 0
+	  awk '$3 != "0x0" {print $1}' /proc/net/arp 2>/dev/null | grep -qx "$cand" && return 0
+
+	  ping -c 1 -W 1 -I "$DEV" "$cand" >/dev/null 2>&1 && return 0
+	  ip neigh show dev "$DEV" "$cand" 2>/dev/null | grep -q "lladdr" && return 0
+	  return 1
+	}
+
+	if [ "${ACTION:-}" = "ifdown" ] && [ "${INTERFACE:-}" = "lan" ]; then
+	  mkdir -p "$STATE_DIR"
+	  mkdir "$DOWN_LOCK_DIR" 2>/dev/null || exit 0
+	  trap 'rmdir "$DOWN_LOCK_DIR" 2>/dev/null || true' EXIT
+	  cleanup_temp_ip ""
+	  rm -f "$STATE_DIR/suggested.env" "$STATE_DIR/done"
+	  exit 0
+	fi
+
+	[ "${ACTION:-}" = "ifup" ] || exit 0
+	[ "${INTERFACE:-}" = "lan" ] || exit 0
+	[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && exit 0
+	[ -n "$(uci -q get network.lan.gateway)" ] && exit 0
+	[ "$(uci -q get dhcp.lan.ignore)" = "1" ] && exit 0
+
+	WAN_DEV=$(uci -q get network.wan.device)
+	case "$WAN_DEV" in
+	  ''|br-lan) ;;
+	  *) [ "$(cat "/sys/class/net/${WAN_DEV}/carrier" 2>/dev/null)" = "1" ] && exit 0 ;;
+	esac
+
+	[ -f "$STATE_DIR/done" ] && exit 0
+
+	mkdir -p "$STATE_DIR"
+	mkdir "$UP_LOCK_DIR" 2>/dev/null || exit 0
+	trap 'rmdir "$UP_LOCK_DIR" 2>/dev/null || true' EXIT
+
+	NOW=$(date +%s)
+	LAST=$(cat "$STATE_DIR/last" 2>/dev/null || echo 0)
+	[ $((NOW - LAST)) -lt 120 ] && exit 0
+	echo "$NOW" > "$STATE_DIR/last"
+
+	rm -f "$ENV_FILE" "$STATE_DIR/suggested.env"
+
+	cat <<-EOF> "${STATE_DIR}/dhcp-probe.sh"
+	#!/bin/sh
+	[ "\$1" = "bound" ] || exit 0
+	printf "GW=%s\nMASK=%s\nLEASE_IP=%s\n" "\${router:-}" "\${subnet:-255.255.255.0}" "\${ip:-}" > "$ENV_FILE"
+	EOF
+	chmod +x "${STATE_DIR}/dhcp-probe.sh"
+
+	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -x "hostname:${HOST_TAG}" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
+
+	GW=""
+	MASK="255.255.255.0"
+	LEASE_IP=""
+	[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+
+	LAN_IP=$(uci -q get network.lan.ipaddr || true)
+	LAN_IP="${LAN_IP%% *}"
+	[ -n "${GW:-}" ] && [ -n "$LAN_IP" ] && [ "$GW" = "$LAN_IP" ] && exit 0
+
+	if [ -z "${GW:-}" ]; then
+	  cleanup_temp_ip ""
+	  exit 0
+	fi
+
+	CIDR=$(mask_to_cidr "$MASK")
+	PREFIX="${GW%.*}"
+	cleanup_temp_ip "$PREFIX"
+	CUR_IPS=$(ip -4 -o addr show dev "$DEV" 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
+	GW_LAST="${GW##*.}"
+	PICKED=""
+
+	for last in $(awk -v g="$GW_LAST" 'BEGIN{ for (i = g + 1; i <= 254; i++) print i; }'); do
+	  cand="${PREFIX}.${last}"
+	  [ "$cand" = "$GW" ] && continue
+	  if ! ip_in_use "$cand"; then
+	    PICKED="$cand"
+	    break
+	  fi
+	done
+
+	[ -z "$PICKED" ] && exit 0
+
+	ip link show dev "$DEV" 2>/dev/null | grep -q "state UP" || exit 0
+	ip addr add "${PICKED}/${CIDR}" dev "$DEV" 2>/dev/null || true
+
+	rm -f "$ENV_FILE"
+	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -r "$PICKED" -x "hostname:${HOST_TAG}" -s "${STATE_DIR}/dhcp-probe.sh" >/dev/null 2>&1 || true
+
+	printf "SUGGEST_IP=%s\nGW=%s\nMASK=%s\n" "$PICKED" "$GW" "$MASK" > "$STATE_DIR/suggested.env"
+	LEASE_IP=""
+	[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+	if [ -n "$LEASE_IP" ] && [ "$LEASE_IP" != "$PICKED" ]; then
+	  ip addr del "${PICKED}/${CIDR}" dev "$DEV" 2>/dev/null || true
+	  ip addr add "${LEASE_IP}/${CIDR}" dev "$DEV" 2>/dev/null || true
+	  PICKED="$LEASE_IP"
+	fi
+	ping -c 2 -W 1 -I "$PICKED" "$GW" >/dev/null 2>&1 || true
+	echo "$GW" > "$STATE_DIR/done"
+) </dev/null >/dev/null 2>&1 &

@@ -212,6 +212,14 @@ return view.extend({
 			fs.exec('/etc/init.d/usteer', ['running'])
 				.then(function (r) { return r.code === 0; })
 				.catch(function () { return false; }),
+			fs.trimmed('/tmp/ap_temp_lan/suggested.env').then(function(data) {
+				var m = {};
+				data.split('\n').forEach(function(line) {
+					var kv = line.split('=');
+					if (kv.length === 2) m[kv[0]] = kv[1];
+				});
+				return m;
+			}),
 			uci.load('mesh_node'),
 			uci.load('mesh11sd'),
 			uci.load('wireless'),
@@ -219,7 +227,7 @@ return view.extend({
 		]);
 	},
 
-	render: function ([info, m_running, u_running]) {
+	render: function ([info, m_running, u_running, suggested]) {
 		var m, s, o;
 		m = new form.Map('mesh_node', _('AP + Mesh Deployment'),
 			_("Quickly create a Mesh. <span style='color: red;'><b>All mesh child nodes must be exactly identical.</b></span>"));
@@ -290,6 +298,8 @@ return view.extend({
 		o = s.taboption('network', form.Value, 'lan_ip', _('Node Static IP'),
 			_('Static IPv4 address for this node\'s LAN bridge. Must be unique per node, e.g. 192.168.2.2 / .3 / .4'));
 		o.datatype = 'ip4addr';
+		suggested.SUGGEST_IP && o.value(suggested.SUGGEST_IP,
+			suggested.SUGGEST_IP + ' (' + _('detected free address') + ')');
 		o.rmempty = false;
 		o.retain = true;
 		o.depends('combo_mode', 'custom');
@@ -298,6 +308,8 @@ return view.extend({
 		o = s.taboption('network', form.Value, 'gateway', _('Gateway / DNS'),
 			_('Upstream router IP, used as the default gateway and DNS server for this node'));
 		o.datatype = 'ip4addr';
+		suggested.GW && o.value(suggested.GW,
+			suggested.GW + ' (' + _('detected upstream gateway') + ')');
 		o.rmempty = false;
 		o.depends('combo_mode', 'custom');
 		o.depends('lan_proto', 'static');
