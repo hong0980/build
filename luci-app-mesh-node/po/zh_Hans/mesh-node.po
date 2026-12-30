@@ -1082,8 +1082,20 @@ msgstr "上级路由器 DHCP 分配给子节点的地址，扫描后自动填入
 msgid "Scan child nodes first."
 msgstr "请先扫描子节点。"
 
-msgid "Scanned address → IP after joining"
-msgstr "扫描到的地址 → 加入后的 IP"
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Scanned"
+msgstr "扫描到"
+
+msgid "After Join"
+msgstr "加入后"
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Child node is now online"
+msgstr "子节点已上线"
 
 msgid "Multiple child nodes found, deploy one at a time."
 msgstr "扫描到多个子节点，请逐台部署。"
