@@ -1,0 +1,610 @@
+#!/bin/sh
+(
+	set -u
+
+	INTERFACE_NAME="${INTERFACE:-}"
+	case "$INTERFACE_NAME" in
+		lan|wan) ;;
+		*) exit 0 ;;
+	esac
+
+	STATE_DIR="/tmp/ap_temp_lan"
+	UP_LOCK_DIR="${STATE_DIR}/lock-up-${INTERFACE_NAME}"
+	DOWN_LOCK_DIR="${STATE_DIR}/lock-down-${INTERFACE_NAME}"
+	ENV_FILE="${STATE_DIR}/upstream-${INTERFACE_NAME}.env"
+	DHCP_SCRIPT="${STATE_DIR}/dhcp-probe-${INTERFACE_NAME}.sh"
+	LAN_TEMP_FILE="${STATE_DIR}/lan_temp_ips"
+	LAN_IP=""; DNS_STOPPED=0; GW=""; MASK=""; CIDR=""; PICKED=""; CUR_IPS=""; MAC=""
+	mkdir -p "$STATE_DIR"
+
+	ensure_watchdog() {
+		[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && return 0
+		[ -z "$(uci -q get dropbear.main.Interface)" ] || return 0
+		unbind_watchdog
+	}
+
+	unbind_services() {
+		if [ -n "$(uci -q get dropbear.main.Interface)" ]; then
+			uci delete dropbear.main.Interface
+			uci commit dropbear
+			/etc/init.d/dropbear restart >/dev/null 2>&1 || true
+		fi
+		unbind_watchdog
+	}
+
+	restore_services() {
+		[ -n "$(uci -q get dropbear.main.Interface)" ] || {
+			uci set dropbear.main.Interface='lan'
+			uci commit dropbear
+			/etc/init.d/dropbear restart >/dev/null 2>&1 || true
+		}
+	}
+
+	unbind_watchdog() {
+		[ -f "$STATE_DIR/unbind_watchdog.pid" ] &&
+			kill -0 "$(cat "$STATE_DIR/unbind_watchdog.pid")" 2>/dev/null && return 0
+		(
+			sleep 1800
+			if [ "$(uci -q get mesh_node.main.enabled)" != "1" ]; then
+				restore_services
+				fw_delete
+				if [ -f "$LAN_TEMP_FILE" ]; then
+					while read -r saved_dev saved_addr; do
+						[ -n "${saved_dev:-}" ] && [ -n "${saved_addr:-}" ] &&
+							ip addr del "$saved_addr" dev "$saved_dev" 2>/dev/null || true
+					done < "$LAN_TEMP_FILE"
+					rm -f "$LAN_TEMP_FILE"
+				fi
+				rm -f "$STATE_DIR/suggested.json" "$STATE_DIR/done" "$STATE_DIR/source"
+				log "watchdog: restored bindings and cleaned announcement"
+			fi
+			rm -f "$STATE_DIR/unbind_watchdog.pid"
+		) >/dev/null 2>&1 &
+		echo $! > "$STATE_DIR/unbind_watchdog.pid"
+	}
+
+	dev_master() {
+		ip -o link show dev "$1" 2>/dev/null | awk '{
+			for (i = 1; i <= NF; i++) if ($i == "master") print $(i + 1)
+		}'
+	}
+
+	get_lan_ip() {
+		LAN_IP="$(uci -q get network.lan.ipaddr || true)"
+		LAN_IP="${LAN_IP%% *}"
+		LAN_IP="${LAN_IP%%/*}"
+	}
+
+	guard_ok() {
+		[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && return 1
+		[ "$(uci -q get mesh_node.main.announce_count)" -ge 5 ] 2>/dev/null && return 1
+		[ -n "$(uci -q get network.lan.gateway)" ] && return 1
+		[ "$(uci -q get dhcp.lan.ignore)" = "1" ] && return 1
+		return 0
+	}
+
+	if [ "$INTERFACE_NAME" = "lan" ]; then
+		DEV="${DEVICE:-br-lan}"
+	else
+		DEV="$(uci -q get network.wan.device || true)"
+		case "$DEV" in
+			''|@*) DEV="" ;;
+		esac
+	fi
+
+	[ -r /sys/class/net/br-lan/address ] &&
+		MAC="$(cat /sys/class/net/br-lan/address 2>/dev/null | awk -F: '{print toupper($4$5$6)}')"
+	if [ -z "$MAC" ] && [ -n "$DEV" ] && [ -r "/sys/class/net/$DEV/address" ]; then
+		MAC="$(cat "/sys/class/net/$DEV/address" 2>/dev/null | awk -F: '{print toupper($4$5$6)}')"
+	fi
+	HOST_TAG="ap-temp-${MAC:-unknown}"
+
+	log() {
+		printf '%s %s\n' "$(date '+%m-%d %H:%M:%S')" "$*" >> "$STATE_DIR/log" 2>/dev/null
+	}
+
+	dns_restore() {
+		[ "$DNS_STOPPED" = "1" ] || return 0
+		DNS_STOPPED=0
+		/etc/init.d/dnsmasq start >/dev/null 2>&1 || true
+	}
+
+	cleanup_temp_ip() {
+		[ -f "$LAN_TEMP_FILE" ] || return 0
+		tmp_file="${LAN_TEMP_FILE}.tmp"
+		: > "$tmp_file"
+		while read -r saved_dev saved_addr; do
+			[ -n "${saved_dev:-}" ] && [ -n "${saved_addr:-}" ] || continue
+			if [ "$saved_dev" = "$DEV" ]; then
+				ip addr del "$saved_addr" dev "$saved_dev" 2>/dev/null || true
+			else
+				printf '%s %s\n' "$saved_dev" "$saved_addr" >> "$tmp_file"
+			fi
+		done < "$LAN_TEMP_FILE"
+		if [ -s "$tmp_file" ]; then
+			mv "$tmp_file" "$LAN_TEMP_FILE"
+		else
+			rm -f "$tmp_file" "$LAN_TEMP_FILE"
+		fi
+	}
+
+	add_temp_ip() {
+		addr="$1"; cidr="$2"
+		if ip addr add "${addr}/${cidr}" dev "$DEV" 2>/dev/null; then
+			printf '%s %s\n' "$DEV" "${addr}/${cidr}" >> "$LAN_TEMP_FILE"
+			return 0
+		fi
+		return 1
+	}
+
+	mask_to_cidr() {
+		awk -v m="${1:-}" 'BEGIN {
+			n = split(m, a, ".")
+			if (n != 4) exit 1
+			zeros = 0
+			count = 0
+			for (i = 1; i <= 4; i++) {
+				if (a[i] !~ /^[0-9]+$/ || a[i] < 0 || a[i] > 255) exit 1
+				v = a[i]
+				for (b = 7; b >= 0; b--) {
+					bit = int(v / (2 ^ b)) % 2
+					if (bit) {
+						if (zeros) exit 1
+						count++
+					} else {
+						zeros = 1
+					}
+				}
+			}
+			if (count < 1 || count > 30) exit 1
+			print count
+		}'
+	}
+
+	cidr_to_mask() {
+		awk -v c="${1:-}" 'BEGIN {
+			if (c !~ /^[0-9]+$/ || c < 1 || c > 30) exit 1
+			for (i = 0; i < 4; i++) {
+				bits = c - i * 8
+				if (bits >= 8) v = 255
+				else if (bits <= 0) v = 0
+				else v = 256 - 2 ^ (8 - bits)
+				printf "%s%d", (i ? "." : ""), v
+			}
+			print ""
+		}'
+	}
+
+	is_private_ip() {
+		case "${1:-}" in
+			10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0 ;;
+			*) return 1 ;;
+		esac
+	}
+
+	valid_ipv4() {
+		awk -F. -v ip="${1:-}" 'BEGIN {
+			if (split(ip, a, ".") != 4) exit 1
+			for (i = 1; i <= 4; i++)
+				if (a[i] !~ /^[0-9]+$/ || a[i] < 0 || a[i] > 255) exit 1
+			exit 0
+		}'
+	}
+
+	network_addr() {
+		awk -v ip="$1" -v c="$2" '
+			function num(s, a, n) {
+				n = split(s, a, ".")
+				return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4])
+			}
+			function dotted(v) {
+				a = int(v / 16777216); v %= 16777216
+				b = int(v / 65536); v %= 65536
+				d = int(v / 256); e = v % 256
+				return a "." b "." d "." e
+			}
+			BEGIN {
+				g = num(ip); size = 2 ^ (32 - c)
+				print dotted(int(g / size) * size)
+			}
+		'
+	}
+
+	ip_in_subnet() {
+		awk -v ip="${1:-}" -v gw="${2:-}" -v c="${3:-}" 'function num(s, a, n) {
+			n = split(s, a, ".")
+			if (n != 4) return -1
+			return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4])
+		}
+		BEGIN {
+			x = num(ip); y = num(gw)
+			if (x < 0 || y < 0 || c < 1 || c > 30) exit 1
+			size = 2 ^ (32 - c)
+			exit (int(x / size) == int(y / size)) ? 0 : 1
+		}'
+	}
+
+	ip_in_use() {
+		cand="$1"
+		[ "$cand" = "$GW" ] && return 0
+		printf '%s\n' "$CUR_IPS" | grep -Fqx "$cand" && return 0
+
+		ip neigh show dev "$DEV" 2>/dev/null |
+			awk '$2 == "lladdr" {print $1}' |
+			grep -Fqx "$cand" && return 0
+
+		awk -v c="$cand" '$3 != "0x0" && $1 == c {found=1} END {exit !found}' \
+			/proc/net/arp 2>/dev/null && return 0
+
+		arping -f -c 1 -w 1 -I "$DEV" "$cand" >/dev/null 2>&1 && return 0
+		ping -c 1 -W 1 -I "$DEV" "$cand" >/dev/null 2>&1 && return 0
+		return 1
+	}
+
+	pick_picked() {
+		PICKED=""
+		candidates="$(awk -v gw="$GW" -v c="$CIDR" '
+			function num(s, a, n) {
+				n = split(s, a, ".")
+				if (n != 4) return -1
+				return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4])
+			}
+			function dotted(v) {
+				a = int(v / 16777216); v %= 16777216
+				b = int(v / 65536); v %= 65536
+				d = int(v / 256); e = v % 256
+				return a "." b "." d "." e
+			}
+			BEGIN {
+				g = num(gw)
+				if (g < 0 || c < 1 || c > 30) exit 1
+				size = 2 ^ (32 - c)
+				net = int(g / size) * size
+				bcast = net + size - 1
+				start = g + 1
+				if (start >= bcast) start = net + 1
+				count = size - 2
+				if (count > 254) count = 254
+				for (i = 0; i < count; i++) {
+					v = start + i
+					if (v >= bcast) v = net + 1 + (v - bcast)
+					if (v != g) print dotted(v)
+				}
+			}
+		')"
+		for cand in $candidates; do
+			[ "$cand" = "$LAN_IP" ] && continue
+			if ! ip_in_use "$cand"; then
+				PICKED="$cand"
+				return 0
+			fi
+		done
+		return 1
+	}
+
+	fw_delete() {
+		command -v nft >/dev/null 2>&1 || return 0
+		nft -a list chain inet fw4 input_wan 2>/dev/null |
+			awk '/ap-temp-wan/ {print $NF}' |
+			while read -r handle; do
+				[ -n "$handle" ] &&
+					nft delete rule inet fw4 input_wan handle "$handle" 2>/dev/null || true
+			done
+	}
+
+	fw_open() {
+		command -v nft >/dev/null 2>&1 || return 1
+		i=0
+		while [ "$i" -lt 6 ]; do
+			if nft list chain inet fw4 input_wan >/dev/null 2>&1; then
+				fw_delete
+				nft insert rule inet fw4 input_wan ip saddr "$1" \
+					tcp dport '{ 22, 80, 443 }' counter accept comment '"ap-temp-wan"' \
+					2>/dev/null || true
+			fi
+			sleep 3
+			nft list chain inet fw4 input_wan 2>/dev/null |
+				grep -q 'ap-temp-wan' && return 0
+			i=$((i + 1))
+		done
+		return 1
+	}
+
+	policy_cleanup() {
+		[ -f "$STATE_DIR/wan_policy" ] || return 0
+		temp_ip=""
+		read -r temp_ip < "$STATE_DIR/wan_policy" || true
+		if [ -n "$temp_ip" ]; then
+			ip rule del priority 711 from "$temp_ip" lookup 711 2>/dev/null || true
+		fi
+		ip route flush table 711 2>/dev/null || true
+		rm -f "$STATE_DIR/wan_policy"
+	}
+
+	policy_add() {
+		temp_ip="$1"; network="$2"
+		policy_cleanup
+		ip route replace "$network/$CIDR" dev "$DEV" table 711 2>/dev/null || return 1
+		ip route replace default via "$GW" dev "$DEV" table 711 2>/dev/null || return 1
+		ip rule add priority 711 from "$temp_ip" lookup 711 2>/dev/null || return 1
+		printf '%s\n' "$temp_ip" > "$STATE_DIR/wan_policy"
+		return 0
+	}
+
+	wan_lease() {
+		WAN_IP=""; WAN_CIDR=""; WAN_GW=""
+		status="$(ubus call network.interface.wan status 2>/dev/null)" || return 1
+		WAN_IP="$(printf '%s\n' "$status" | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)"
+		WAN_CIDR="$(printf '%s\n' "$status" | jsonfilter -e '@["ipv4-address"][0].mask' 2>/dev/null)"
+		WAN_GW="$(ip -4 route show default dev "$DEV" 2>/dev/null |
+			awk '$1 == "default" && $2 == "via" {print $3; exit}')"
+		[ -n "$WAN_IP" ] && [ -n "$WAN_CIDR" ] && [ -n "$WAN_GW" ] &&
+			valid_ipv4 "$WAN_IP" && valid_ipv4 "$WAN_GW" &&
+			[ "$WAN_CIDR" -ge 1 ] 2>/dev/null && [ "$WAN_CIDR" -le 30 ] 2>/dev/null
+	}
+
+	fw_watch() {
+		(
+			while [ -f "$STATE_DIR/done" ]; do
+				[ "$(cat "$STATE_DIR/source" 2>/dev/null)" = "wan" ] || break
+				[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && break
+				sleep 15
+				[ -f "$STATE_DIR/done" ] || break
+				[ "$(cat "$STATE_DIR/source" 2>/dev/null)" = "wan" ] || break
+				[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && break
+				nft list chain inet fw4 input_wan 2>/dev/null |
+					grep -q 'ap-temp-wan' && continue
+				if nft insert rule inet fw4 input_wan ip saddr "$1" \
+					tcp dport '{ 22, 80, 443 }' counter accept comment '"ap-temp-wan"' \
+					2>/dev/null; then
+					log "wan: firewall rule re-inserted"
+				fi
+			done
+		) >/dev/null 2>&1 &
+	}
+
+	dhcp_probe() {
+		try=0
+		while [ "$try" -lt "$1" ]; do
+			guard_ok || break
+			[ -f "$STATE_DIR/done" ] && break
+			rm -f "$ENV_FILE"
+			udhcpc -B -i "$DEV" -n -q -T 2 -t 3 \
+				-F "$HOST_TAG" -x "hostname:${HOST_TAG}" \
+				-s "$DHCP_SCRIPT" >/dev/null 2>&1 || true
+			[ -s "$ENV_FILE" ] && break
+			try=$((try + 1))
+			[ "$try" -lt "$1" ] && sleep "$2"
+		done
+		GW=""; MASK=""; LEASE_IP=""
+		[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+	}
+
+	write_suggested() {
+		count="$(uci -q get mesh_node.main.announce_count)"
+		uci set mesh_node.main.announce_count="$(( ${count:-0} + 1 ))"
+		uci commit mesh_node
+		tmp_json="${STATE_DIR}/suggested.json.tmp"
+		printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"%s","MASK":"%s","TEMP_IP":"%s","SOURCE":"%s"}\n' \
+			"$HOST_TAG" "$PICKED" "$GW" "$MASK" "$1" "$2" > "$tmp_json" &&
+			mv "$tmp_json" "$STATE_DIR/suggested.json"
+		printf '%s\n' "$2" > "$STATE_DIR/source"
+		printf '%s\n' "$GW" > "$STATE_DIR/done"
+		log "done: source=$2 temp=$1 suggest=$PICKED gw=$GW mask=$MASK host=$HOST_TAG"
+	}
+
+	clear_result_if_source() {
+		expected="$1"
+		[ "$(cat "$STATE_DIR/source" 2>/dev/null)" = "$expected" ] || return 0
+		rm -f "$STATE_DIR/suggested.json" "$STATE_DIR/done" "$STATE_DIR/source"
+	}
+
+	ensure_watchdog
+	if [ "${ACTION:-}" = "ifdown" ]; then
+		mkdir "$DOWN_LOCK_DIR" 2>/dev/null || exit 0
+		trap 'rmdir "$DOWN_LOCK_DIR" 2>/dev/null || true' EXIT
+		if [ "$INTERFACE_NAME" = "lan" ]; then
+			cleanup_temp_ip
+			clear_result_if_source lan
+		else
+			fw_delete
+			policy_cleanup
+			clear_result_if_source wan
+		fi
+		exit 0
+	fi
+
+	if [ "$INTERFACE_NAME" = "lan" ]; then
+		[ "${ACTION:-}" = "ifup" ] || exit 0
+	else
+		case "${ACTION:-}" in
+			ifup|ifupdate) ;;
+			*) exit 0 ;;
+		esac
+	fi
+
+	guard_ok || exit 0
+	[ -f "$STATE_DIR/done" ] && exit 0
+
+	if [ "$INTERFACE_NAME" = "wan" ]; then
+		[ -n "$DEV" ] || exit 0
+		[ "$DEV" = "br-lan" ] && exit 0
+		[ "$(dev_master "$DEV")" = "br-lan" ] && exit 0
+		[ "$(uci -q get network.wan.proto)" = "dhcp" ] || exit 0
+		[ "$(cat "/sys/class/net/${DEV}/carrier" 2>/dev/null)" = "0" ] && exit 0
+
+		mkdir "$UP_LOCK_DIR" 2>/dev/null || exit 0
+		trap 'rmdir "$UP_LOCK_DIR" 2>/dev/null || true' EXIT
+
+		NOW="$(date +%s)"
+		LAST="$(cat "$STATE_DIR/last-wan" 2>/dev/null || echo 0)"
+		[ $((NOW - LAST)) -lt 120 ] && exit 0
+		printf '%s\n' "$NOW" > "$STATE_DIR/last-wan"
+		log "wan: start dev=$DEV host=$HOST_TAG"
+
+		if [ "$(uci -q get network.wan.hostname)" != "$HOST_TAG" ]; then
+			uci set network.wan.hostname="$HOST_TAG" &&
+				uci commit network >/dev/null 2>&1 || true
+			ifup wan >/dev/null 2>&1 || true
+			sleep 2
+		fi
+
+		try=0
+		while [ "$try" -lt 15 ]; do
+			wan_lease && break
+			try=$((try + 1))
+			sleep 2
+		done
+		if [ -z "$WAN_IP" ] || [ -z "$WAN_GW" ] || [ -z "$WAN_CIDR" ]; then
+			log "wan: fail, no lease or gateway"
+			exit 0
+		fi
+		if ! is_private_ip "$WAN_GW"; then
+			log "wan: skip, gateway not private gw=$WAN_GW"
+			exit 0
+		fi
+		[ -f "$STATE_DIR/done" ] && exit 0
+
+		GW="$WAN_GW"; CIDR="$WAN_CIDR"
+		MASK="$(cidr_to_mask "$CIDR")" || exit 0
+		NETWORK="$(network_addr "$GW" "$CIDR")"
+		get_lan_ip
+		CUR_IPS="$(ip -4 -o addr show dev "$DEV" 2>/dev/null |
+			awk '{print $4}' | cut -d/ -f1)"
+		pick_picked || {
+			log "wan: fail, no free candidate address"
+			exit 0
+		}
+		[ -f "$STATE_DIR/done" ] && exit 0
+
+		if [ -n "$LAN_IP" ] && ip_in_subnet "$LAN_IP" "$GW" "$CIDR"; then
+			policy_add "$WAN_IP" "$NETWORK" ||
+				log "wan: warn, policy route setup failed"
+		fi
+
+		if fw_open "${NETWORK}/${CIDR}"; then
+			log "wan: management access allowed from ${NETWORK}/${CIDR}"
+		else
+			log "wan: warn, firewall open failed"
+		fi
+		if [ -f "$STATE_DIR/done" ] || ! guard_ok; then
+			policy_cleanup
+			fw_delete
+			exit 0
+		fi
+		unbind_services
+		write_suggested "$WAN_IP" wan
+		fw_watch "${NETWORK}/${CIDR}"
+		exit 0
+	fi
+
+	WAN_DEV="$(uci -q get network.wan.device || true)"
+	case "$WAN_DEV" in
+		''|br-lan) ;;
+		*)
+			if [ "$(dev_master "$WAN_DEV")" != "br-lan" ]; then
+				[ "$(cat "/sys/class/net/${WAN_DEV}/carrier" 2>/dev/null)" = "1" ] && exit 0
+			fi
+			;;
+	esac
+
+	mkdir "$UP_LOCK_DIR" 2>/dev/null || exit 0
+	trap 'dns_restore; rmdir "$UP_LOCK_DIR" 2>/dev/null || true' EXIT
+
+	NOW="$(date +%s)"
+	LAST="$(cat "$STATE_DIR/last" 2>/dev/null || echo 0)"
+	[ $((NOW - LAST)) -lt 120 ] && exit 0
+	printf '%s\n' "$NOW" > "$STATE_DIR/last"
+	rm -f "$ENV_FILE" "$STATE_DIR/suggested.json"
+	log "lan: start dev=$DEV host=$HOST_TAG"
+	cleanup_temp_ip
+
+	cat > "$DHCP_SCRIPT" <<-EOF
+		#!/bin/sh
+		[ "\$1" = "bound" ] || exit 0
+		printf 'GW=%s\\nMASK=%s\\nLEASE_IP=%s\\n' "\${router:-}" "\${subnet:-}" "\${ip:-}" > "$ENV_FILE"
+	EOF
+	chmod 700 "$DHCP_SCRIPT"
+	dhcp_probe 6 10
+
+	if [ -z "${GW:-}" ] || [ -z "${MASK:-}" ]; then
+		log "lan: fail, no DHCP offer with gateway and mask"
+		exit 0
+	fi
+	if ! valid_ipv4 "$GW"; then
+		log "lan: fail, invalid gateway=$GW"
+		exit 0
+	fi
+	CIDR="$(mask_to_cidr "$MASK" 2>/dev/null)" || {
+		log "lan: fail, unsupported or invalid subnet mask=$MASK"
+		exit 0
+	}
+	if ! is_private_ip "$GW"; then
+		log "lan: skip, gateway not private gw=$GW"
+		exit 0
+	fi
+
+	get_lan_ip
+	if [ -n "$LAN_IP" ] && [ "$GW" = "$LAN_IP" ]; then
+		log "lan: gateway equals LAN IP $GW; retry without local dnsmasq"
+		/etc/init.d/dnsmasq stop >/dev/null 2>&1 || true
+		DNS_STOPPED=1
+		dhcp_probe 3 5
+		if [ -z "${GW:-}" ] || [ -z "${MASK:-}" ] ||
+			! valid_ipv4 "$GW"; then
+			log "lan: fail, DHCP offer disappeared after stopping local dnsmasq"
+			exit 0
+		fi
+		CIDR="$(mask_to_cidr "$MASK" 2>/dev/null)" || {
+			log "lan: fail, invalid subnet mask after retry=$MASK"
+			exit 0
+		}
+		if ! is_private_ip "$GW"; then
+			log "lan: skip, gateway not private after retry gw=$GW"
+			exit 0
+		fi
+		if [ "$GW" = "$LAN_IP" ]; then
+			log "lan: same gateway as LAN IP confirmed gw=$GW"
+		else
+			log "lan: upstream gateway=$GW after retry"
+		fi
+	fi
+
+	NETWORK="$(network_addr "$GW" "$CIDR")"
+	cleanup_temp_ip
+
+	CUR_IPS="$(ip -4 -o addr show dev "$DEV" 2>/dev/null |
+		awk '{print $4}' | cut -d/ -f1)"
+	pick_picked || {
+		log "lan: fail, no free candidate address in ${NETWORK}/${CIDR}"
+		exit 0
+	}
+	[ -f "$STATE_DIR/done" ] && exit 0
+
+	ip link show dev "$DEV" 2>/dev/null | grep -q "state UP" || exit 0
+	if ! add_temp_ip "$PICKED" "$CIDR"; then
+		log "lan: fail, unable to add temporary address $PICKED/$CIDR"
+		exit 0
+	fi
+	arping -U -c 2 -I "$DEV" -s "$PICKED" "$PICKED" >/dev/null 2>&1 || true
+	if [ -f "$STATE_DIR/done" ] || ! guard_ok; then
+		cleanup_temp_ip
+		exit 0
+	fi
+	unbind_services
+	write_suggested "$PICKED" lan
+
+	rm -f "$ENV_FILE"
+	udhcpc -B -i "$DEV" -n -q -T 2 -t 3 -r "$PICKED" \
+		-F "$HOST_TAG" -x "hostname:${HOST_TAG}" \
+		-s "$DHCP_SCRIPT" >/dev/null 2>&1 || true
+
+	LEASE_IP=""
+	[ -f "$ENV_FILE" ] && . "$ENV_FILE"
+	if [ -n "$LEASE_IP" ] && valid_ipv4 "$LEASE_IP" && [ "$LEASE_IP" != "$PICKED" ]; then
+		if add_temp_ip "$LEASE_IP" "$CIDR"; then
+			log "lan: DHCP returned a different address $LEASE_IP; added as secondary"
+		fi
+	fi
+	ping -c 2 -W 1 -I "$PICKED" "$GW" >/dev/null 2>&1 || true
+) </dev/null >/dev/null 2>&1 &

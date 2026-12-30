@@ -197,6 +197,14 @@ const modes = [
 	["diff", "patch(diff)"]
 ];
 
+const normalizeLF = (s) => (typeof s === 'string' ? s.replace(/\r\n/g, '\n').replace(/\r/g, '\n') : s);
+
+const sanitizeLF = (filePath) => {
+	if (!/\.(sh|bash|init|hotplug|uc|conf|network|dhcp|firewall)$/i.test(filePath) &&
+		!/\/(hotplug\.d|init\.d)\//.test(filePath)) return Promise.resolve();
+	return fs.exec('/bin/sh', ['-c', `sed -i 's/\\r$//' '${filePath}'`]).catch(() => {});
+};
+
 return view.extend({
 	styleInjected: false,
 	_editorPool: null,
@@ -568,7 +576,8 @@ return view.extend({
 			click: ui.createHandlerFn(this, () => {
 				if (!editor) return;
 				const val = editor.getValue();
-				fs.write(path, val)
+				fs.write(path, normalizeLF(val))
+					.then(() => sanitizeLF(path))
 					.then(() => {
 						this.showNotification(_('%s File saved successfully!').format(path), '', 'success');
 						this.reload();
@@ -680,7 +689,8 @@ return view.extend({
 		const saveBtn = E('button', {
 			class: 'btn cbi-button-positive important', style: `display:${!!editable ? 'inline-block' : 'none'};`,
 			click: ui.createHandlerFn(this, () => {
-				fs.write(file.path, container.value)
+				fs.write(file.path, normalizeLF(container.value))
+					.then(() => sanitizeLF(file.path))
 					.then(() => {
 						this.showNotification(_('%s File saved successfully!').format(file.path), '', 'success');
 						this.reload();
@@ -927,7 +937,8 @@ return view.extend({
 								this.showNotification(_('Directory %s created successfully').format(fullDir), '', 'success');
 								return this.reload(fullDir);
 							}
-							return fs.write(fullFile, content, parseInt(filePerm, 8))
+							return fs.write(fullFile, normalizeLF(content), parseInt(filePerm, 8))
+								.then(() => sanitizeLF(fullFile))
 								.then(() => {
 									this.showNotification(_('File %s created successfully').format(fullFile), '', 'success');
 									return this.reload(fullDir);
@@ -1300,8 +1311,10 @@ return view.extend({
 					.then(res => {
 						const reply = res.json();
 						if (L.isObject(reply) && reply.failure) throw new Error(reply.message || _('Upload failed'));
-						this.showNotification(_('File "%s" uploaded to "%s"').format(displayName, reloadPath), 3000, 'success');
-						return this.reload(reloadPath);
+						return sanitizeLF(fullPath).then(() => {
+							this.showNotification(_('File "%s" uploaded to "%s"').format(displayName, reloadPath), 3000, 'success');
+							return this.reload(reloadPath);
+						});
 					})
 					.catch(err =>
 						this.showNotification(_('Upload failed: %s').format(err.message || err), 5000, 'error')

@@ -1,0 +1,180 @@
+#!/bin/sh
+# mesh-deploy: controller-side discovery and push
+
+STATE_DIR="/tmp/ap_temp_lan"
+
+log() { printf '%s\n' "$*" | tee -a /tmp/mesh_deploy.log; }
+die() { log "$1"; return 1; }
+
+json_get() {
+	printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
+}
+
+lan_subnet() {
+	ipaddr="$(uci -q get network.lan.ipaddr)"
+	ipaddr="${ipaddr%% *}"; ipaddr="${ipaddr%%/*}"
+	printf '%s' "${ipaddr%.*}"
+}
+
+get_pass() {
+	pass="${MESH_SUB_PASSWORD:-}"
+	[ -z "$pass" ] && [ -f /tmp/mesh_deploy_pass ] && pass="$(cat /tmp/mesh_deploy_pass)"
+	printf '%s' "$pass"
+}
+
+ssh_sub() {
+	[ -n "${SSH_PASS_SET:-}" ] || { SSH_PASS_SET=1; pass="$(get_pass)"
+	[ -n "$pass" ] && export DROPBEAR_PASSWORD="$pass"; }
+	timeout 3 dbclient -y -y "root@$1" "$2" 2>/dev/null ||
+	( unset DROPBEAR_PASSWORD; timeout 3 dbclient -y -y "root@$1" "$2" 2>/dev/null )
+}
+
+neigh_mac() {
+	ip -j neigh show dev br-lan "$1" 2>/dev/null | jsonfilter -e '@[0].lladdr'
+}
+
+push_section() {
+	sec="$1"
+	[ -n "$(uci -q get network.$sec)" ] || return 0
+	cmds="${cmds}uci -q delete network.$sec; uci set network.$sec='interface'; "
+	for opt in $(uci -q show network.$sec |
+		sed -n "s/^network\.$sec\.\([^.=]*\)=.*/\1/p" | sort -u); do
+		val="$(uci -q get network.$sec.$opt)"
+		[ -n "$val" ] || continue
+		val="$(printf '%s' "$val" | sed "s/'/'\\\\''/g")"
+		cmds="${cmds}uci set network.$sec.$opt='$val'; "
+	done
+}
+
+cmd_list() {
+	subnet="$(lan_subnet)"
+	[ -n "$subnet" ] || die "no lan ip" || return 1
+
+	tmp="/tmp/mesh_deploy_list.$$"
+	probe() {
+		: > "$tmp"
+		rm -f "$tmp.dropbear"
+		ip -j neigh show dev br-lan 2>/dev/null | jsonfilter -e '@[*].dst' | {
+			while read -r ip; do
+				[ "${ip#"$subnet".}" = "$ip" ] && continue
+				( timeout 1 nc "$ip" 22 </dev/null 2>/dev/null | grep -q dropbear || exit 0
+				  echo "$ip" >> "$tmp.dropbear"
+				  suggest="$(ssh_sub "$ip" "cat $STATE_DIR/suggested.json")"
+				  [ -n "$suggest" ] && printf '%s\t%s\n' "$ip" "$suggest" >> "$tmp" ) &
+			done
+			wait
+		}
+	}
+
+	probe
+	if [ ! -s "$tmp" ]; then
+		i=2
+		while [ "$i" -lt 255 ]; do
+			j=0
+			while [ "$j" -lt 64 ] && [ $((i + j)) -lt 255 ]; do
+				arping -c 1 -w 1 -I br-lan "${subnet}.$((i + j))" >/dev/null 2>&1 &
+				# ping -c 1 -W 1 "${subnet}.$((i + j))" >/dev/null 2>&1 &
+				j=$((j + 1))
+			done
+			wait
+			i=$((i + 64))
+		done
+		probe
+	fi
+
+	{
+		grep '"SOURCE":"wan"' "$tmp"
+		grep -v '"SOURCE":"wan"' "$tmp"
+	} | awk -F'\t' '{
+		s = $2
+		sub(/.*"SUGGEST_IP":"/, "", s); sub(/".*/, "", s)
+		print ($1 == s ? 1 : 0) "\t" $0
+	}' | sort -n | cut -f2- | while IFS="$(printf '\t')" read -r ip suggest; do
+		host="$(json_get "$suggest" HOST)"
+		[ -n "$host" ] || host="$(json_get "$suggest" SUGGEST_IP)"
+		[ -n "$host" ] || host="$ip"
+		case " $seen " in *" $host "*) continue ;; esac
+		seen="$seen $host"
+		printf '%s\t%s\n' "$ip" "$suggest"
+	done
+	if [ ! -s "$tmp" ]; then
+		if [ -s "$tmp.dropbear" ]; then
+			echo "dropbear device found, but no child node waiting to deploy" >&2
+		else
+			echo "no child node found on $subnet.0/24" >&2
+		fi
+	fi
+	rm -f "$tmp" "$tmp.dropbear"
+}
+
+cmd_deploy() {
+	sub_ip="$1"
+	[ -n "$sub_ip" ] || { log "usage: mesh-deploy deploy <ip>"; return 1; }
+
+	suggest="$(ssh_sub "$sub_ip" "cat $STATE_DIR/suggested.json")"
+	[ -n "$suggest" ] || die "cannot reach sub or no suggested.json" || return 1
+
+	lan_ip="$(json_get "$suggest" SUGGEST_IP)"
+	[ -n "$lan_ip" ] || die "no SUGGEST_IP in suggested" || return 1
+
+	log "sub $sub_ip will get lan_ip=$lan_ip"
+
+	if [ "$lan_ip" != "$sub_ip" ] && ping -c 1 -W 1 "$lan_ip" >/dev/null 2>&1; then
+		lan_mac="$(neigh_mac "$lan_ip")"
+		if [ -n "$lan_mac" ] && [ "$lan_mac" != "$(neigh_mac "$sub_ip")" ]; then
+			log "abort: $lan_ip already used by $lan_mac"
+			return 1
+		fi
+	fi
+
+	cmds=""
+	for opt in $(uci -q show mesh_node.main |
+		sed -n 's/^mesh_node\.main\.\([^.=]*\)=.*/\1/p' | sort -u); do
+		case "$opt" in
+			role|lan_ip|sub_pass|hostname|enabled|init|old_*|announce_count) continue ;;
+		esac
+		val="$(uci -q get "mesh_node.main.$opt")"
+		[ -n "$val" ] || continue
+		val="$(printf '%s' "$val" | sed "s/'/'\\\\''/g")"
+		cmds="${cmds}uci set mesh_node.main.$opt='$val'; "
+	done
+
+	sub_mac="$(neigh_mac "$sub_ip")"
+	if [ -n "$sub_mac" ]; then
+		main_host="$(uci -q get mesh_node.main.hostname)"
+		prefix="${main_host%-*}"
+		[ -n "$prefix" ] || prefix="OpenWrt"
+		child_host="${prefix}-$(printf '%s' "$sub_mac" | awk -F: '{print toupper($4$5$6)}')"
+		cmds="${cmds}uci set mesh_node.main.hostname='$child_host'; "
+	fi
+
+	if [ "$(uci -q get mesh_node.main.use_batadv)" = "1" ]; then
+		push_section "$(uci -q get mesh_node.main.batadv_proto)"
+		push_section "$(uci -q get mesh_node.main.batadv_hardif)"
+		cmds="${cmds}uci commit network; "
+	fi
+
+	cmds="${cmds}uci set mesh_node.main.lan_ip='$lan_ip'; uci set mesh_node.main.role='node'; uci set mesh_node.main.enabled='1'; uci -q delete mesh_node.main.init; "
+	for s in $(uci -q get mesh_node.main.init); do
+		cmds="${cmds}uci add_list mesh_node.main.init='$s'; "
+	done
+	cmds="${cmds}uci commit mesh_node"
+
+	pass="$(get_pass)"
+	[ -n "$pass" ] && export DROPBEAR_PASSWORD="$pass"
+	printf '%s' "$cmds" | timeout 5 dbclient -y -y "root@$sub_ip" 'sh -s' 2>/dev/null ||
+	printf '%s' "$cmds" | ( unset DROPBEAR_PASSWORD; timeout 5 dbclient -y -y "root@$sub_ip" 'sh -s' 2>/dev/null ) || {
+		log "push failed"
+		return 1
+	}
+
+	log "pushed to $sub_ip, applying"
+	ssh_sub "$sub_ip" '/etc/init.d/mesh_node restart' || true
+	log "done, sub should come up at $lan_ip"
+}
+
+case "$1" in
+	list)   cmd_list ;;
+	deploy) cmd_deploy "$2" ;;
+	*)      log "usage: mesh-deploy list|deploy <ip>" ;;
+esac

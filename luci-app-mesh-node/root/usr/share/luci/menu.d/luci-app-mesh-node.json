@@ -1,6 +1,6 @@
 {
   "admin/network/mesh-node": {
-	"title": "Mesh Node Setup",
+	"title": "AP + Mesh Deployment",
 	"order": 79,
 	"action": {
 	  "type": "view",

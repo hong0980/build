@@ -230,6 +230,8 @@ const ICONS = {
 	close_fullscreen: '<svg viewBox="0 0 24 24" width="22" height="22" style="vertical-align:middle;"><path fill="currentColor" d="M22,3.41L16.71,8.7L20,12H12V4L15.29,7.29L20.59,2L22,3.41M3.41,22L8.7,16.71L12,20V12H4L7.29,15.29L2,20.59L3.41,22Z"/></svg>'
 };
 
+const normalize = (s) => (s || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
 return view.extend({
 	cmEditors: {},
 	aceEditors: {},
@@ -630,7 +632,11 @@ return view.extend({
 						const filePath = `${cfg.path}/note${String(i).padStart(2, '0')}.${file.type}`;
 						const perm = ['sh', 'lua', 'py'].includes(file.type) ? parseInt('755', 8) : parseInt('644', 8);
 						tasks.push(
-							fs.stat(filePath).catch(() => fs.write(filePath, templates[file.type] || '', perm))
+							fs.stat(filePath)
+								.catch(() => fs.write(filePath, templates[file.type] || '', perm))
+								.then(() => {
+									return fs.exec('/bin/sh', ['-c', `sed -i 's/\\r$//' '${filePath}'`]).catch(() => {});
+								})
 						);
 					}
 					return Promise.all(tasks);
@@ -713,7 +719,11 @@ return view.extend({
 							click: ui.createHandlerFn(self, () => {
 								const editor = self.aceEditors[id] || self.cmEditors[id] || self.taEditors?.[id];
 								const content = editor?.getValue();
-								content && fs.write(filePath, content)
+								content && fs.write(filePath, normalize(content))
+									.then(() => {
+										if (file.type === 'sh')
+											return fs.exec('/bin/sh', ['-c', `sed -i 's/\\r$//' '${filePath}'`]).catch(() => {});
+									})
 									.then(() => self.showNotification(_('保存成功'), 3000, 'success'))
 									.catch(err => self.showNotification(_('保存出错: %s').format(err.message), 3000, 'error'));
 							})
@@ -799,7 +809,7 @@ return view.extend({
 							E('div', { class: 'icon status-right' }, [
 								E('a', {
 									click: ui.createHandlerFn(this, () => {
-										fs.write(filePath, getEditor().getValue())
+										fs.write(filePath, normalize(getEditor().getValue()))
 											.then(() => self.showNotification(_('保存成功'), 3000, 'success'))
 											.catch(err => self.showNotification(_('保存出错: %s').format(err.message), 3000, 'error'));
 									}), title: _('Save')
@@ -816,7 +826,7 @@ return view.extend({
 											reader.onload = (ev) => {
 												const content = ev.target.result;
 												getEditor().setValue(content, -1);
-												fs.write(filePath, content)
+												fs.write(filePath, normalize(content))
 													.then(() => self.showNotification(_('替换成功'), 3000, 'success'))
 													.catch(err => self.showNotification(_('替换出错: %s').format(err.message), 3000, 'error'));
 											};
@@ -1149,7 +1159,7 @@ return view.extend({
 						const newPath = `${newCfg.path}/note${String(i).padStart(2, '0')}.${newFile.type}`;
 						cleanupPromises.push(
 							fs.read(oldPath).then(content =>
-								fs.write(newPath, content).then(() => fs.remove(oldPath).catch(() => {}))
+								fs.write(newPath, normalize(content)).then(() => fs.remove(oldPath).catch(() => {}))
 							).catch(() => {})
 						);
 					}
@@ -1164,7 +1174,7 @@ return view.extend({
 							const newPath = `${newCfg.path}/note${String(i).padStart(2, '0')}.${newCfg.suffix}`;
 							cleanupPromises.push(
 								fs.read(oldPath).then(content =>
-									fs.write(newPath, content).then(() => fs.remove(oldPath).catch(() => {}))
+									fs.write(newPath, normalize(content)).then(() => fs.remove(oldPath).catch(() => {}))
 								).catch(() => {})
 							);
 						}
