@@ -128,37 +128,32 @@ cmd_deploy() {
 	fi
 
 	cmds=""
-	for opt in $(uci -q show mesh_node.main |
-		sed -n 's/^mesh_node\.main\.\([^.=]*\)=.*/\1/p' | sort -u); do
+	sub_mac="$(neigh_mac "$sub_ip")"
+	for opt in $(uci -q show mesh_node.main | sed -n 's/^mesh_node\.main\.\([^.=]*\)=.*/\1/p' | sort -u); do
 		case "$opt" in
-			role|lan_ip|sub_pass|hostname|enabled|init|old_*|announce_count) continue ;;
+			role|lan_ip|sub_pass|init|old_*|announce_count) continue ;;
 		esac
 		val="$(uci -q get "mesh_node.main.$opt")"
 		[ -n "$val" ] || continue
+		if [ "$opt" = "hostname" ]; then
+			[ -n "$sub_mac" ] || continue
+			val="${val%-*}-$(printf '%s' "$sub_mac" | awk -F: '{print toupper($4$5$6)}')"
+		fi
 		val="$(printf '%s' "$val" | sed "s/'/'\\\\''/g")"
 		cmds="${cmds}uci set mesh_node.main.$opt='$val'; "
 	done
 
-	sub_mac="$(neigh_mac "$sub_ip")"
-	if [ -n "$sub_mac" ]; then
-		main_host="$(uci -q get mesh_node.main.hostname)"
-		prefix="${main_host%-*}"
-		[ -n "$prefix" ] || prefix="OpenWrt"
-		child_host="${prefix}-$(printf '%s' "$sub_mac" | awk -F: '{print toupper($4$5$6)}')"
-		cmds="${cmds}uci set mesh_node.main.hostname='$child_host'; "
-	fi
+	cmds="${cmds}uci set mesh_node.main.lan_ip='$lan_ip'; uci set mesh_node.main.role='node'; uci -q delete mesh_node.main.init; "
+	for s in $(uci -q get mesh_node.main.init); do
+		cmds="${cmds}uci add_list mesh_node.main.init='$s'; "
+	done
+	cmds="${cmds}uci commit mesh_node"
 
 	if [ "$(uci -q get mesh_node.main.use_batadv)" = "1" ]; then
 		push_section "$(uci -q get mesh_node.main.batadv_proto)"
 		push_section "$(uci -q get mesh_node.main.batadv_hardif)"
 		cmds="${cmds}uci commit network; "
 	fi
-
-	cmds="${cmds}uci set mesh_node.main.lan_ip='$lan_ip'; uci set mesh_node.main.role='node'; uci set mesh_node.main.enabled='1'; uci -q delete mesh_node.main.init; "
-	for s in $(uci -q get mesh_node.main.init); do
-		cmds="${cmds}uci add_list mesh_node.main.init='$s'; "
-	done
-	cmds="${cmds}uci commit mesh_node"
 
 	pass="$(get_pass)"
 	[ -n "$pass" ] && export DROPBEAR_PASSWORD="$pass"

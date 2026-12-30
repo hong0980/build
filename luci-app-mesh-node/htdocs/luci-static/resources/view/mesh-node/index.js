@@ -1172,7 +1172,8 @@ return view.extend({
 				var ips = out.split('\n').filter(function (l) {
 					return l.indexOf('\t') > -1;
 				}).map(function (l) {
-					return l.split('\t')[0];
+					var t = l.match(/"TEMP_IP":"([0-9.]+)"/);
+					return t ? t[1] : l.split('\t')[0];
 				});
 				if (ips.length) {
 					var el = s.getUIElement(section_id, '_deploy_ip');

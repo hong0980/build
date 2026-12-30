@@ -603,6 +603,8 @@
 	[ -f "$ENV_FILE" ] && . "$ENV_FILE"
 	if [ -n "$LEASE_IP" ] && valid_ipv4 "$LEASE_IP" && [ "$LEASE_IP" != "$PICKED" ]; then
 		if add_temp_ip "$LEASE_IP" "$CIDR"; then
+			sed -i "s/\"TEMP_IP\":\"[^\"]*\"/\"TEMP_IP\":\"$LEASE_IP\"/" \
+				"$STATE_DIR/suggested.json"
 			log "lan: DHCP returned a different address $LEASE_IP; added as secondary"
 		fi
 	fi
