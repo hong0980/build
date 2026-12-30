@@ -5,8 +5,8 @@ msgstr ""
 msgid "AP + Mesh Deployment"
 msgstr "AP + Mesh 部署"
 
-msgid "Quickly deploy AP and Mesh nodes. <span style='color: red;'><b>All mesh child nodes must be exactly identical.</b></span>"
-msgstr "快速部署 AP 与 Mesh 节点。<span style='color: red;'><b>所有 Mesh 子节点必须完全一致。</b></span>"
+msgid "Configure AP and Mesh backhaul. Child nodes can be deployed automatically from the controller. <span style='color: red;'><b>Child nodes must run the same firmware and be in first-use state.</b></span>"
+msgstr "配置 AP 与 Mesh 回程，子节点可由主节点自动部署。<span style='color: red;'><b>子节点必须使用相同固件并处于首次使用状态。</b></span>"
 
 msgid "Network"
 msgstr "网络"
@@ -1108,3 +1108,9 @@ msgstr "打开子节点 LuCI"
 
 msgid "Deploy failed."
 msgstr "部署失败。"
+
+msgid "Deploying to %s, please wait..."
+msgstr "正在部署到 %s，请稍候……"
+
+msgid "Scanning for child nodes..."
+msgstr "正在扫描子节点……"

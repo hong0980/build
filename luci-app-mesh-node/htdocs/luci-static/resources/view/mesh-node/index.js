@@ -226,7 +226,7 @@ return view.extend({
 	render: function ([info, m_running, u_running, suggested]) {
 		var m, s, o;
 		m = new form.Map('mesh_node', _('AP + Mesh Deployment'),
-			_("Quickly deploy AP and Mesh nodes. <span style='color: red;'><b>All mesh child nodes must be exactly identical.</b></span>"));
+			_('Configure AP and Mesh backhaul. Child nodes can be deployed automatically from the controller. <span style=\'color: red;\'><b>Child nodes must run the same firmware and be in first-use state.</b></span>'));
 		m.chain('mesh11sd');
 		m.chain('network');
 		m.chain('usteer');
@@ -236,11 +236,11 @@ return view.extend({
 		s.anonymous = true;
 
 		s.tab('network', _('Network'));
-		s.tab('deploy', _('Deploy Nodes'));
 		s.tab('wireless', _('Wireless'));
 		s.tab('mesh', _('Mesh Backhaul'));
 		s.tab('mesh11sd', _('mesh11sd Settings'));
 		s.tab('batadv', _('batadv Settings'));
+		s.tab('deploy', _('Deploy Nodes'));
 		s.tab('other', _('Other'));
 
 		o = s.taboption('network', form.Flag, 'enabled', _('Enable'));
@@ -1182,6 +1182,9 @@ return view.extend({
 		o.depends({ role: 'controller', band_mode: /(0|1)/ });
 		o.onclick = function (ev, section_id) {
 			var pass = s.formvalue(section_id, 'sub_pass') || '';
+			ui.showModal(_('Child Nodes'), [
+				E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' }, _('Scanning for child nodes...'))
+			]);
 			return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
 				// return Promise.resolve({ code: 0, stdout: '192.168.2.157\t{"HOST":"ap-temp-5EABF1","SUGGEST_IP":"192.168.2.3","GW":"192.168.2.1","MASK":"255.255.255.0","TEMP_IP":"192.168.2.157","SOURCE":"lan"}' });
 				return fs.exec('/usr/sbin/mesh-deploy', ['list']);
@@ -1226,7 +1229,10 @@ return view.extend({
 						E('button', {
 							'class': 'btn cbi-button-apply',
 							'click': ui.createHandlerFn(this, function () {
-								ui.hideModal();
+								ui.showModal(_('Deploy'), [
+									E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
+										_('Deploying to %s, please wait...').format(n0.HOST))
+								]);
 								// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' })
 								return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n0.TEMP_IP]).then(function (r) {
 									var out = ((r.stdout || '') + (r.stderr || '')).trim();
