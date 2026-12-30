@@ -1155,69 +1155,94 @@ return view.extend({
 
 		o = s.taboption('deploy', form.Value, 'sub_pass', _('Child Node Password'),
 			_('Root password (SSH) of the child node to deploy. Leave empty if none. Saved on this node.'));
+		o.password = true;
 		o.retain = true;
 		o.depends({ role: 'controller', band_mode: /(0|1)/ });
+		o.renderWidget = function (section_id, option_index, cfgvalue) {
+			let node = form.Value.prototype.renderWidget.apply(this, arguments);
+			(node.querySelector('.control-group') || node).appendChild(
+				E('button', {
+					'class': 'btn cbi-button-apply', 'title': _('Save'),
+					'click': ui.createHandlerFn(this, function () {
+						var pass = s.formvalue('main', 'sub_pass') || '';
+						return fs.write('/tmp/mesh_deploy_pass', pass).then(() =>
+							fs.exec('/bin/sh', [ '-c',
+								`uci set mesh_node.main.sub_pass="$(cat /tmp/mesh_deploy_pass)";
+								uci commit mesh_node` ]));
+					}, this.option)
+				}, _('Save')));
+			return node;
+		};
 
-		o = s.taboption('deploy', form.Button, '_scan_btn', _('Scan Child Nodes'));
-		o.inputtitle = _('Scan');
+		o = s.taboption('deploy', form.Button, '_scan_btn', _('Deploy Child Node'),
+			_('Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed.'));
+		o.inputtitle = _('Scan and Deploy');
 		o.inputstyle = 'positive';
 		o.retain = true;
 		o.depends({ role: 'controller', band_mode: /(0|1)/ });
 		o.onclick = function (ev, section_id) {
 			var pass = s.formvalue(section_id, 'sub_pass') || '';
 			return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
+				// return Promise.resolve({ code: 0, stdout: '192.168.2.157\t{"HOST":"ap-temp-5EABF1","SUGGEST_IP":"192.168.2.3","GW":"192.168.2.1","MASK":"255.255.255.0","TEMP_IP":"192.168.2.157","SOURCE":"lan"}' });
 				return fs.exec('/usr/sbin/mesh-deploy', ['list']);
 			}).then(function (r) {
 				var out = ((r.stdout || '') + (r.stderr || '')).trim();
-				var ips = out.split('\n').filter(function (l) {
+				var nodes = out.split('\n').filter(function (l) {
 					return l.indexOf('\t') > -1;
 				}).map(function (l) {
-					var t = l.match(/"TEMP_IP":"([0-9.]+)"/);
-					return t ? t[1] : l.split('\t')[0];
-				});
-				if (ips.length) {
-					var el = s.getUIElement(section_id, '_deploy_ip');
-					el.clearChoices();
-					el.addChoices(ips);
-					el.setValue(ips[0]);
+					try { return JSON.parse(l.split('\t')[1]); } catch (e) { return null; }
+				}).filter(Boolean);
+				if (!nodes.length) {
+					showMeshModal(_('Child Nodes'), out || _('No child node found.'));
+					return;
 				}
-				showMeshModal(_('Child Nodes'), out || _('No child node found.'));
+				var n0 = nodes[0];
+				ui.showModal(_('Child Nodes'), [
+					E('div', { 'style': 'text-align:center;padding:10px 0' }, [
+						E('p', { 'style': 'font-size:16px;margin:5px 0' }, n0.HOST),
+						E('p', { 'style': 'margin:5px 0' }, '%s → %s'.format(n0.TEMP_IP, n0.SUGGEST_IP)),
+						E('p', { 'style': 'color:#888;margin:5px 0' },
+							_('Scanned address → IP after joining')),
+						nodes.length > 1 ? E('p', { 'style': 'color:#e65100;margin:5px 0' },
+							_('Multiple child nodes found, deploy one at a time.')) : ''
+					]),
+					E('div', { 'class': 'button-row' }, [
+						E('button', {
+							'class': 'btn cbi-button-apply',
+							'click': ui.createHandlerFn(this, function () {
+								ui.hideModal();
+								return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
+									// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' });
+									return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n0.TEMP_IP]);
+								}).then(function (r) {
+									var out = ((r.stdout || '') + (r.stderr || '')).trim();
+									if (r.code !== 0) {
+										showMeshModal(_('Deploy'), out || _('Deploy failed.'));
+										return;
+									}
+									var m = out.match(/lan_ip=([0-9.]+)/);
+									ui.showModal(_('Deploy'), [
+										E('div', { 'style': 'text-align:center;padding:10px 0' }, [
+											E('div', { 'style': 'font-size:40px;color:#4caf50;line-height:1' }, '✓'),
+											E('p', { 'style': 'font-size:16px;margin:10px 0' }, _('Deploy successful')),
+											m ? E('a', {
+												'class': 'btn cbi-button-apply', target: '_blank',
+												href: 'http://' + m[1] + '/'
+											}, '👉 ' + _('Open child node LuCI') + ' (http://' + m[1] + '/)') : ''
+										]),
+										E('div', { 'class': 'right' },
+											E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
+									]);
+								}).catch(function (e) {
+									showMeshModal(_('Deploy'), _('Execution failed: %s').format(e.message || e));
+								});
+							})
+						}, _('Deploy to Child Node')),
+						E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel'))
+					])
+				]);
 			}).catch(function (e) {
 				showMeshModal(_('Child Nodes'), _('Execution failed: %s').format(e.message || e));
-			});
-		};
-
-		o = s.taboption('deploy', form.Value, '_deploy_ip', _('Child Node IP'),
-			_('Address assigned to the child node by the upstream router DHCP. Auto-filled after scanning.'));
-		o.datatype = 'ip4addr';
-		o.retain = true;
-		o.depends({ role: 'controller', band_mode: /(0|1)/ });
-		o.value('', _('-- Please choose --'));
-		o.cfgvalue = o.write = o.remove = function () {};
-
-		o = s.taboption('deploy', form.Button, '_deploy_btn', _('Scan Child Nodes'),
-			_('Deploy child nodes one at a time. Plug in the next node after the previous one is deployed.'));
-		o.inputtitle = _('Deploy to Child Node');
-		o.inputstyle = 'apply';
-		o.retain = true;
-		o.depends({ role: 'controller', band_mode: /(0|1)/ });
-		o.onclick = function (ev, section_id) {
-			var pass = s.formvalue(section_id, 'sub_pass') || '';
-			var ip = s.formvalue(section_id, '_deploy_ip') || '';
-			if (!ip) {
-				showMeshModal(_('Deploy'), _('Scan child nodes first.'));
-				return;
-			}
-			return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
-				return fs.exec('/usr/sbin/mesh-deploy', ['deploy', ip]);
-				// return { stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' };
-			}).then(function (r) {
-				var out = ((r.stdout || '') + (r.stderr || '')).trim();
-				var m = out.match(/lan_ip=([0-9.]+)/);
-				showMeshModal(_('Deploy'), out || _('Done.'),
-					m ? 'http://' + m[1] + '/' : null);
-			}).catch(function (e) {
-				showMeshModal(_('Deploy'), _('Execution failed: %s').format(e.message || e));
 			});
 		};
 
@@ -1322,7 +1347,7 @@ return view.extend({
 			ui.changes.apply(ipChanged ? false : (mode == '0'));
 
 			if (ipChanged)
-				window.setTimeout(function() { ui.awaitReconnect(newIp); }, 1500);
+				window.setTimeout(function() { ui.awaitReconnect(newIp); }, 4500);
 		});
 	}
 });

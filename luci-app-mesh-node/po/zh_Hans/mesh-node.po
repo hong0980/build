@@ -1049,14 +1049,20 @@ msgstr "待部署子节点的 root 密码（SSH），没有则留空，保存在
 msgid "Scan Child Nodes"
 msgstr "扫描子节点"
 
-msgid "Scan"
-msgstr "扫描"
+msgid "Deploy Child Node"
+msgstr "部署子节点"
+
+msgid "Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed."
+msgstr "扫描子节点并将当前设置部署到该节点。子节点逐台部署，上一台部署完成后再插入下一台。"
+
+msgid "Scan and Deploy"
+msgstr "扫描并部署"
 
 msgid "Child Nodes"
 msgstr "子节点"
 
 msgid "No child node found."
-msgstr "未发现子节点。"
+msgstr "未扫描到子节点。"
 
 msgid "Child Node IP"
 msgstr "子节点 IP"
@@ -1070,14 +1076,23 @@ msgstr "部署到子节点"
 msgid "Done."
 msgstr "完成。"
 
-msgid "Open Child Node LuCI"
-msgstr "打开子节点 LuCI"
-
-msgid "Deploy child nodes one at a time. Plug in the next node after the previous one is deployed."
-msgstr "子节点逐台部署，上一台部署完成后再插入下一台。"
-
 msgid "Address assigned to the child node by the upstream router DHCP. Auto-filled after scanning."
 msgstr "上级路由器 DHCP 分配给子节点的地址，扫描后自动填入。"
 
 msgid "Scan child nodes first."
 msgstr "请先扫描子节点。"
+
+msgid "Scanned address → IP after joining"
+msgstr "扫描到的地址 → 加入后的 IP"
+
+msgid "Multiple child nodes found, deploy one at a time."
+msgstr "扫描到多个子节点，请逐台部署。"
+
+msgid "Deploy successful"
+msgstr "部署成功"
+
+msgid "Open child node LuCI"
+msgstr "打开子节点 LuCI"
+
+msgid "Deploy failed."
+msgstr "部署失败。"
