@@ -25,8 +25,8 @@ get_pass() {
 ssh_sub() {
 	[ -n "${SSH_PASS_SET:-}" ] || { SSH_PASS_SET=1; pass="$(get_pass)"
 	[ -n "$pass" ] && export DROPBEAR_PASSWORD="$pass"; }
-	timeout 3 dbclient -y -y "root@$1" "$2" 2>/dev/null ||
-	( unset DROPBEAR_PASSWORD; timeout 3 dbclient -y -y "root@$1" "$2" 2>/dev/null )
+	timeout 2 dbclient -y -y "root@$1" "$2" 2>/dev/null ||
+	( unset DROPBEAR_PASSWORD; timeout 2 dbclient -y -y "root@$1" "$2" 2>/dev/null )
 }
 
 neigh_mac() {
@@ -53,13 +53,11 @@ cmd_list() {
 	tmp="/tmp/mesh_deploy_list.$$"
 	probe() {
 		: > "$tmp"
-		rm -f "$tmp.dropbear"
 		ip -j neigh show dev br-lan 2>/dev/null | jsonfilter -e '@[*].dst' | {
 			while read -r ip; do
 				[ "${ip#"$subnet".}" = "$ip" ] && continue
 				(
 					timeout 1 nc "$ip" 22 </dev/null 2>/dev/null | grep -q dropbear || exit 0
-					echo "$ip" >> "$tmp.dropbear"
 					suggest="$(ssh_sub "$ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
 					[ -n "$suggest" ] && printf '%s\t%s\n' "$ip" "$suggest" >> "$tmp"
 				) &
@@ -72,15 +70,11 @@ cmd_list() {
 	if [ ! -s "$tmp" ]; then
 		i=2
 		while [ "$i" -lt 255 ]; do
-			j=0
-			while [ "$j" -lt 64 ] && [ $((i + j)) -lt 255 ]; do
-				arping -c 1 -w 1 -I br-lan "${subnet}.$((i + j))" >/dev/null 2>&1 &
-				# ping -c 1 -W 1 "${subnet}.$((i + j))" >/dev/null 2>&1 &
-				j=$((j + 1))
-			done
-			wait
-			i=$((i + 64))
+			arping -c 1 -w 1 -I br-lan "${subnet}.$i" >/dev/null 2>&1 &
+			# ping -c 1 -W 1 "${subnet}.$((i + j))" >/dev/null 2>&1 &
+			i=$((i + 1))
 		done
+		wait
 		probe
 	fi
 
@@ -99,14 +93,8 @@ cmd_list() {
 		seen="$seen $host"
 		printf '%s\t%s\n' "$ip" "$suggest"
 	done
-	if [ ! -s "$tmp" ]; then
-		if [ -s "$tmp.dropbear" ]; then
-			echo "dropbear device found, but no child node waiting to deploy" >&2
-		else
-			echo "no child node found on $subnet.0/24" >&2
-		fi
-	fi
-	rm -f "$tmp" "$tmp.dropbear"
+	[ -s "$tmp" ] || echo "no child node found on $subnet.0/24" >&2
+	rm -f "$tmp"
 }
 
 cmd_deploy() {
@@ -115,19 +103,19 @@ cmd_deploy() {
 
 	suggest="$(ssh_sub "$sub_ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
 	lan_ip="$(json_get "$suggest" SUGGEST_IP)"
+	sub_mac="$(neigh_mac "$sub_ip")"
 
 	log "sub $sub_ip will get lan_ip=$lan_ip"
 
 	if [ "$lan_ip" != "$sub_ip" ] && ping -c 1 -W 1 "$lan_ip" >/dev/null 2>&1; then
 		lan_mac="$(neigh_mac "$lan_ip")"
-		if [ -n "$lan_mac" ] && [ "$lan_mac" != "$(neigh_mac "$sub_ip")" ]; then
+		if [ -n "$lan_mac" ] && [ "$lan_mac" != "$sub_mac" ]; then
 			log "abort: $lan_ip already used by $lan_mac"
 			return 1
 		fi
 	fi
 
 	cmds=""
-	sub_mac="$(neigh_mac "$sub_ip")"
 	for opt in $(uci -q show mesh_node.main | sed -n 's/^mesh_node\.main\.\([^.=]*\)=.*/\1/p' | sort -u); do
 		case "$opt" in
 			role|lan_ip|sub_pass|init|old_*|announce_count) continue ;;

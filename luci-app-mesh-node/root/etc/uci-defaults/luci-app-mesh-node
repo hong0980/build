@@ -7,6 +7,10 @@ if [ -f '/etc/init.d/mesh11sd' ] && ! grep -sq 'procd_add_reload_trigger' /etc/i
 	}
 	EOF
 fi
+
+sed -i '/^replace_luci_cgi() {/a\\treturn 0' /usr/sbin/mesh11sd
+[ -f /www/cgi-bin/luci.original ] && cp /www/cgi-bin/luci.original /www/cgi-bin/luci && chmod 755 /www/cgi-bin/luci
+
 chmod +x /usr/sbin/mesh-deploy
 /etc/init.d/mesh_node enable 2>/dev/null
 
