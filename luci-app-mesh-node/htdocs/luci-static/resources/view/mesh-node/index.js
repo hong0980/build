@@ -1223,116 +1223,80 @@ return view.extend({
 			ui.showModal(_('Child Nodes'), [
 				E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' }, _('Scanning for child nodes...'))
 			]);
-			return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
+			return fs.write('/tmp/mesh_deploy_pass', pass)
+			.then(function () {
 				// return Promise.resolve({ code: 0, stdout: '192.168.2.157\t{"HOST":"ap-temp-5EABF1","SUGGEST_IP":"192.168.2.3","GW":"192.168.2.1","MASK":"255.255.255.0","TEMP_IP":"192.168.2.157","SOURCE":"lan"}' });
 				return fs.exec('/usr/sbin/mesh-deploy', ['list']);
-			}).then(function (r) {
-				var out = ((r.stdout || '') + (r.stderr || '')).trim();
-				var nodes = out.split('\n').filter(function (l) {
-					return l.indexOf('\t') > -1;
-				}).map(function (l) {
-					try {
-						var n = JSON.parse(l.split('\t')[1]);
-						n.TEMP_IP = n.TEMP_IP || l.split('\t')[0];
-						return n;
-					} catch (e) { return null; }
-				}).filter(Boolean);
-				if (!nodes.length) {
-					showMeshModal(_('Child Nodes'), out || _('No child node found.'), null);
-					return;
-				}
-				var curNodes = nodes.filter(function (n) { return n.SOURCE === 'current'; });
+			})
+			.then(function (r) {
+				var nodes = ((r.stdout || '') + (r.stderr || '')).split('\n')
+					.filter(function (l) { return l.indexOf('\t') > -1; })
+					.map(function (l) {
+						try {
+							var n = JSON.parse(l.split('\t')[1]);
+							n.TEMP_IP = n.TEMP_IP || l.split('\t')[0];
+							return n;
+						} catch (e) { return null; }
+					}).filter(Boolean);
+				if (!nodes.length)
+					return showMeshModal(_('Child Nodes'), (r.stdout + r.stderr).trim() || _('No child node found.'), null);
 
-				function execDeploy(n) {
-					return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n.TEMP_IP]);
-				}
-
-				function deployOne(n) {
+				function deploy(n) {
 					var cur = n.SOURCE === 'current';
-					ui.showModal(cur ? _('Sync Mode') : _('Deploy'), [
-						E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
-							(cur ? _('Syncing to %s, please wait...') : _('Deploying to %s, please wait...')).format(n.HOST))
-					]);
+					n.state = cur ? _('Syncing...') : _('Deploying...');
+					render();
 					// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' })
-					return execDeploy(n)
+					return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n.TEMP_IP])
 					.then(function (r) {
-						var out = ((r.stdout || '') + (r.stderr || '')).trim();
-						if (r.code !== 0) {
-							showMeshModal(_('Deploy'), out || _('Deploy failed.'), null);
-							return;
-						}
-						var m = out.match(/lan_ip=([0-9.]+)/);
-						ui.showModal(cur ? _('Sync Mode') : _('Deploy'), [
-							E('div', { 'style': 'text-align:center;padding:16px 0' }, [
-								E('div', { 'style': 'width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:#e8f5e9;display:flex;align-items:center;justify-content:center' }, [
-									E('span', { 'style': 'font-size:32px;color:#4caf50;line-height:1' }, '✓')
-								]),
-								E('p', { 'style': 'font-size:16px;font-weight:600;color:#333;margin:0 0 6px' },
-									cur ? _('Sync successful') : _('Deploy successful')),
-								E('p', { 'style': 'font-size:12px;color:#888;margin:0 0 12px' }, n.HOST),
-								m ? E('a', {
-									'class': 'btn cbi-button-apply', target: '_blank',
-									href: 'http://' + m[1] + '/',
-									'style': 'display:inline-flex;align-items:center;gap:6px;white-space:normal;word-break:break-all;text-align:center'
-								}, '👉 ' + _('Open child node LuCI') + ' (http://' + m[1] + '/)') : ''
-							]),
-							E('div', { 'class': 'right' },
-								E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
-						]);
-					}).catch(function (e) {
-						showMeshModal(_('Deploy'), _('Execution failed: %s').format(e.message || e), null);
-					});
+						if (r.code !== 0) { n.state = '✗ ' + _('Failed'); return render(); }
+						n.state = '✓ ' + (cur ? _('Sync successful') : _('Deploy successful'));
+						n.SOURCE = 'current';
+						n.TEMP_IP = n.SUGGEST_IP;
+						render();
+					}).catch(function () { n.state = '✗ ' + _('Failed'); render(); });
 				}
 
-				function deployAll() {
-					ui.showModal(_('Sync Mode'), [
-						E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
-							_('Syncing to %d child nodes, please wait...').format(curNodes.length))
-					]);
-					var results = [];
-					return curNodes.reduce(function (p, n) {
-						return p.then(function () {
-							return execDeploy(n).then(function (r) {
-								results.push(n.HOST + ' (' + n.SUGGEST_IP + '): ' +
-									(r.code === 0 ? _('OK') : _('Failed')));
-							}).catch(function (e) {
-								results.push(n.HOST + ': ' + (e.message || e));
-							});
-						});
-					}, Promise.resolve()).then(function () {
-						showMeshModal(_('Sync Mode'), results.join('\n'), null);
+				function render() {
+					var sync = nodes.filter(function (n) {
+						return n.SOURCE === 'current' && !n.state;
 					});
-				}
-
-				ui.showModal(_('Child Nodes'), [
-					E('div', { 'style': 'padding:8px 0;max-height:60vh;overflow-y:auto' },
-						nodes.map(function (n) {
-							var cur = n.SOURCE === 'current';
-							return E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee' }, [
-								E('div', { 'style': 'flex:1;min-width:160px;text-align:left' }, [
-									E('div', { 'style': 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
-										E('span', { 'style': 'font-size:15px;font-weight:600;color:#333' }, n.HOST),
+					ui.showModal(_('Child Nodes'), [
+						E('div', { 'style': 'padding:8px 0;max-height:60vh;overflow-y:auto' },
+							nodes.map(function (n) {
+								var cur = n.SOURCE === 'current';
+								var busy = /…|\.\.\./.test(n.state || '');
+								return E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee' }, [
+									E('div', { 'style': 'flex:1;min-width:160px;text-align:left' }, [
+										E('span', { 'style': 'font-size:15px;font-weight:600;color:#333' }, n.HOST + ' '),
 										E('span', { 'style': 'font-size:12px;color:#4caf50;background:#e8f5e9;padding:2px 8px;border-radius:10px' },
-											cur ? _('Deployed') : _('Ready'))
+											cur ? _('Deployed') : _('Ready')),
+										E('div', { 'style': 'font-size:12px;color:#666;margin-top:4px;font-family:monospace' },
+											cur ? n.TEMP_IP
+											    : n.TEMP_IP + ' → ' + n.SUGGEST_IP + '  GW: ' + n.GW + '  ' + _('Source') + ': ' + n.SOURCE)
 									]),
-									E('div', { 'style': 'font-size:12px;color:#666;margin-top:4px;font-family:monospace' },
-										n.TEMP_IP + ' → ' + n.SUGGEST_IP +
-										(cur ? '' : '  GW: ' + n.GW + '  ' + _('Source') + ': ' + n.SOURCE))
-								]),
-								E('button', {
-									'class': 'btn cbi-button-apply',
-									'click': ui.createHandlerFn(this, deployOne, n)
-								}, cur ? _('Sync Mode') : _('Deploy')),
-								E('a', { 'class': 'btn', target: '_blank', href: 'http://' + n.TEMP_IP + '/'}, _('Open'))
-							]);
-						})),
-					E('div', { 'class': 'button-row' }, [
-						curNodes.length > 1 ? E('button', {
-							'class': 'btn cbi-button-apply', 'click': ui.createHandlerFn(this, deployAll)
-						}, _('Sync All (%d)').format(curNodes.length)) : '',
-						E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel'))
-					])
-				]);
+									E('button', {
+										'class': 'btn cbi-button-apply' + (busy ? ' spinning' : ''),
+										'disabled': (busy || /^✓/.test(n.state || '')) ? true : null,
+										'click': ui.createHandlerFn(this, deploy, n)
+									}, n.state || (cur ? _('Sync Mode') : _('Deploy'))),
+									E('a', { 'class': 'btn', target: '_blank', href: 'http://' + n.TEMP_IP + '/' }, _('Open'))
+								]);
+							})),
+						E('div', { 'class': 'button-row' }, [
+							sync.length > 1 ? E('button', {
+								'class': 'btn cbi-button-apply',
+								'click': ui.createHandlerFn(this, function () {
+									return sync.reduce(function (p, n) {
+										return p.then(function () { return deploy(n); });
+									}, Promise.resolve());
+								})
+							}, _('Sync All (%d)').format(sync.length)) : '',
+							E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel'))
+						])
+					]);
+				}
+
+				render();
 			}).catch(function (e) {
 				showMeshModal(_('Child Nodes'), _('Execution failed: %s').format(e.message || e), null);
 			});

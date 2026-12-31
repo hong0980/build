@@ -53,7 +53,12 @@ cmd_list() {
 	tmp="/tmp/mesh_deploy_list.$$"
 	probe() {
 		: > "$tmp"
-		ip -j neigh show dev br-lan 2>/dev/null | jsonfilter -e '@[*].dst' | {
+		{
+			ip -j neigh show dev br-lan 2>/dev/null | jsonfilter -e '@[*].dst'
+			case "$(uci -q get network.wan.proto)" in
+				dhcp|pppoe) awk '$4 ~ /^ap-temp-/ {print $3}' /tmp/dhcp.leases 2>/dev/null ;;
+			esac
+		} | sort -u | {
 			while read -r ip; do
 				[ "${ip#"$subnet".}" = "$ip" ] && continue
 				(

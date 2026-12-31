@@ -80,6 +80,7 @@
 		[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && return 1
 		[ "$(uci -q get mesh11sd.setup.enabled)" = "1" ] && return 1
 		[ "$(uci -q get mesh_node.main.announce_count)" -ge 5 ] 2>/dev/null && return 1
+		[ "$(uci -q get network.wan.proto)" = "pppoe" ] && return 1
 		[ -n "$(uci -q get network.lan.gateway)" ] && return 1
 		[ "$(uci -q get dhcp.lan.ignore)" = "1" ] && return 1
 		return 0

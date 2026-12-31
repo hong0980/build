@@ -1121,23 +1121,11 @@ msgstr "子节点密码"
 msgid "Root password (SSH) of the child node to deploy. Leave empty if none. Saved on this node."
 msgstr "待部署子节点的 root 密码（SSH），没有则留空，保存在本节点。"
 
-msgid "Deploy Child Node"
-msgstr "部署子节点"
-
-msgid "Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed."
-msgstr "扫描子节点并将当前设置部署到该节点。子节点逐台部署，上一台部署完成后再插入下一台。"
-
-msgid "Scan and Deploy"
-msgstr "扫描并部署"
-
 msgid "Scanning for child nodes..."
 msgstr "正在扫描子节点……"
 
 msgid "Child Nodes"
 msgstr "子节点"
-
-msgid "Deploy to Child Node"
-msgstr "部署到子节点"
 
 msgid "No child node found."
 msgstr "未扫描到子节点。"
@@ -1148,35 +1136,14 @@ msgstr "就绪"
 msgid "Scanned"
 msgstr "扫描到"
 
-msgid "After Join"
-msgstr "加入后"
-
 msgid "Source"
 msgstr "来源"
-
-msgid "Multiple child nodes found, deploy one at a time."
-msgstr "扫描到多个子节点，请逐台部署。"
 
 msgid "Deploy"
 msgstr "部署"
 
-msgid "Deploying to %s, please wait..."
-msgstr "正在部署到 %s，请稍候……"
-
 msgid "Deploy successful"
 msgstr "部署成功"
-
-msgid "Child node is now online"
-msgstr "子节点已上线"
-
-msgid "Open child node LuCI"
-msgstr "打开子节点 LuCI"
-
-msgid "Open Child Node LuCI"
-msgstr "打开子节点 LuCI"
-
-msgid "Deploy failed."
-msgstr "部署失败。"
 
 msgid "Deployed"
 msgstr "已部署"
@@ -1184,14 +1151,8 @@ msgstr "已部署"
 msgid "Sync Mode"
 msgstr "同步模式"
 
-msgid "Syncing to %s, please wait..."
-msgstr "正在同步到 %s，请稍候..."
-
 msgid "Sync successful"
 msgstr "同步成功"
-
-msgid "Syncing to %d child nodes, please wait..."
-msgstr "正在同步到 %d 台子路由，请稍候..."
 
 msgid "Sync All (%d)"
 msgstr "全部同步 (%d)"
@@ -1213,3 +1174,12 @@ msgstr "新路由器逐台添加。已部署的路由器可单个或批量同步
 
 msgid "Add/Sync Router"
 msgstr "添加/同步路由器"
+
+msgid "Deploying..."
+msgstr "部署中..."
+
+msgid "Syncing..."
+msgstr "同步中..."
+
+msgid "Failed"
+msgstr "失败"
