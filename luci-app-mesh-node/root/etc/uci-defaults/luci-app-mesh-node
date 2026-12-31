@@ -19,8 +19,8 @@ uci -q batch <<-EOF
 	commit mesh_node
 EOF
 
-/etc/init.d/usteer   disable 2>/dev/null
-/etc/init.d/mesh11sd disable 2>/dev/null
+# /etc/init.d/usteer   disable 2>/dev/null
+# /etc/init.d/mesh11sd disable 2>/dev/null
 
 rm -f /tmp/luci-indexcache*
 exit 0
