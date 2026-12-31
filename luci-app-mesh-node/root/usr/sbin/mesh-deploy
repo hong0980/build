@@ -57,18 +57,12 @@ cmd_list() {
 		ip -j neigh show dev br-lan 2>/dev/null | jsonfilter -e '@[*].dst' | {
 			while read -r ip; do
 				[ "${ip#"$subnet".}" = "$ip" ] && continue
-				( timeout 1 nc "$ip" 22 </dev/null 2>/dev/null | grep -q dropbear || exit 0
-				  echo "$ip" >> "$tmp.dropbear"
-				  suggest="$(ssh_sub "$ip" "cat $STATE_DIR/suggested.json 2>/dev/null || printf '%s %s\n' \"\$(cat $STATE_DIR/current_lan_ip)\" \"\$(uci -q get system.@system[0].hostname)\"")"
-				  case "$suggest" in
-					'{'*) ;;
-					[0-9]*.[0-9]*.[0-9]*.[0-9]*)
-						cur_ip="${suggest%% *}"; cur_host="${suggest#* }"
-						[ "$cur_host" != "$suggest" ] || cur_host="$ip"
-						suggest="{\"HOST\":\"$cur_host\",\"SUGGEST_IP\":\"$cur_ip\",\"GW\":\"\",\"MASK\":\"\",\"TEMP_IP\":\"$ip\",\"SOURCE\":\"current\"}" ;;
-					*) suggest="" ;;
-				  esac
-				  [ -n "$suggest" ] && printf '%s\t%s\n' "$ip" "$suggest" >> "$tmp" ) &
+				(
+					timeout 1 nc "$ip" 22 </dev/null 2>/dev/null | grep -q dropbear || exit 0
+					echo "$ip" >> "$tmp.dropbear"
+					suggest="$(ssh_sub "$ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
+					[ -n "$suggest" ] && printf '%s\t%s\n' "$ip" "$suggest" >> "$tmp"
+				) &
 			done
 			wait
 		}
@@ -119,12 +113,8 @@ cmd_deploy() {
 	sub_ip="$1"
 	[ -n "$sub_ip" ] || { log "usage: mesh-deploy deploy <ip>"; return 1; }
 
-	suggest="$(ssh_sub "$sub_ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat $STATE_DIR/current_lan_ip")"
-	case "$suggest" in
-		'{'*) lan_ip="$(json_get "$suggest" SUGGEST_IP)" ;;
-		*) lan_ip="$suggest" ;;
-	esac
-	[ -n "$lan_ip" ] || die "no SUGGEST_IP or current_lan_ip" || return 1
+	suggest="$(ssh_sub "$sub_ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
+	lan_ip="$(json_get "$suggest" SUGGEST_IP)"
 
 	log "sub $sub_ip will get lan_ip=$lan_ip"
 

@@ -15,7 +15,6 @@
 	DHCP_SCRIPT="${STATE_DIR}/dhcp-probe-${INTERFACE_NAME}.sh"
 	LAN_TEMP_FILE="${STATE_DIR}/lan_temp_ips"
 	LAN_IP=""; DNS_STOPPED=0; GW=""; MASK=""; CIDR=""; PICKED=""; CUR_IPS=""; MAC=""
-	mkdir -p "$STATE_DIR"
 
 	ensure_watchdog() {
 		[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && return 0
@@ -86,7 +85,7 @@
 	}
 
 	cur_ip="$(uci -q get mesh_node.main.lan_ip)";
-	[ -n "$cur_ip" ] && printf '%s\n' "$cur_ip" > "$STATE_DIR/current_lan_ip"
+	[ -n "$cur_ip" ] && printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"","MASK":"","TEMP_IP":"%s","SOURCE":"current"}\n' "$(uci -q get system.@system[0].hostname)" "$cur_ip" "$cur_ip" > "/tmp/run/current.json"
 	if [ "$INTERFACE_NAME" = "lan" ]; then
 		DEV="${DEVICE:-br-lan}"
 	else
@@ -102,6 +101,7 @@
 		MAC="$(cat "/sys/class/net/$DEV/address" 2>/dev/null | awk -F: '{print toupper($4$5$6)}')"
 	fi
 	HOST_TAG="ap-temp-${MAC:-unknown}"
+	guard_ok && mkdir -p "$STATE_DIR"
 
 	log() {
 		printf '%s %s\n' "$(date '+%m-%d %H:%M:%S')" "$*" >> "$STATE_DIR/log" 2>/dev/null
@@ -386,7 +386,7 @@
 			mv "$tmp_json" "$STATE_DIR/suggested.json"
 		printf '%s\n' "$2" > "$STATE_DIR/source"
 		printf '%s\n' "$GW" > "$STATE_DIR/done"
-		printf '%s\n' "$PICKED" > "$STATE_DIR/current_lan_ip"
+		printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"%s","MASK":"%s","TEMP_IP":"%s","SOURCE":"current"}\n' "$HOST_TAG" "$PICKED" "$GW" "$MASK" "$PICKED" > "/tmp/run/current.json"
 		log "done: source=$2 temp=$1 suggest=$PICKED gw=$GW mask=$MASK host=$HOST_TAG"
 	}
 
