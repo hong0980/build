@@ -47,17 +47,13 @@ var COMBO_MODES = {
 	}
 };
 
-function showMeshModal(title, text, link) {
+function showMeshModal(title, text, isstyle = true) {
 	var PRE_STYLE = 'background:#1a1a1a;color:#dbe1e5;border-radius:4px;font-size:12px;' +
 		'line-height:1.5;white-space:pre;overflow-x:auto;overflow-y:auto;max-height:70vh;' +
 		'box-sizing:border-box;padding:10px;margin:0 0 10px;';
 
 	var dlg = ui.showModal(title, [
-		E('pre', { 'style': PRE_STYLE }, text),
-		link ? E('p', { 'style': 'margin:0 0 10px;text-align:center' }, E('a', {
-			'href': link, 'target': '_blank', 'rel': 'noreferrer',
-			'style': 'cursor:pointer'
-		}, '👉 ' + _('Open Child Node LuCI') + ' (' + link + ')')) : '',
+		E('pre', { 'style': isstyle ? PRE_STYLE : '' }, text),
 		E('div', { 'class': 'right' },
 			E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
 	]);
@@ -322,8 +318,8 @@ return view.extend({
 		o.depends('lan_proto', 'static');
 
 		o = s.taboption('network', form.ListValue, 'band_mode', _('Backhaul Mode'));
-		o.value('0', _('Wireless + Wired'));
 		o.value('1', _('Wired Only'));
+		o.value('0', _('Wireless + Wired'));
 		o.value('2', _('mesh11sd'));
 		o.default = '0';
 		o.onchange = function (ev, section_id, value) {
@@ -1216,9 +1212,9 @@ return view.extend({
 			return node;
 		};
 
-		o = s.taboption('deploy', form.Button, '_scan_btn', _('Deploy Child Node'),
-			_('Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed.'));
-		o.inputtitle = _('Scan and Deploy');
+		o = s.taboption('deploy', form.Button, '_scan_btn', _('Child Routers'),
+			_('Add new routers one at a time. Deployed routers can sync the current settings individually or all at once.'));
+		o.inputtitle = _('Add/Sync Router');
 		o.inputstyle = 'positive';
 		o.retain = true;
 		o.depends({ role: 'controller', band_mode: /(0|1)/ });
@@ -1235,80 +1231,110 @@ return view.extend({
 				var nodes = out.split('\n').filter(function (l) {
 					return l.indexOf('\t') > -1;
 				}).map(function (l) {
-					try { return JSON.parse(l.split('\t')[1]); } catch (e) { return null; }
+					try {
+						var n = JSON.parse(l.split('\t')[1]);
+						n.TEMP_IP = n.TEMP_IP || l.split('\t')[0];
+						return n;
+					} catch (e) { return null; }
 				}).filter(Boolean);
 				if (!nodes.length) {
-					showMeshModal(_('Child Nodes'), out || _('No child node found.'));
+					showMeshModal(_('Child Nodes'), out || _('No child node found.'), null);
 					return;
 				}
-				var n0 = nodes[0];
-				ui.showModal(_('Child Nodes'), [
-					E('div', { 'style': 'padding:12px 0' }, [
-						E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-bottom:10px' }, [
-							E('span', { 'style': 'font-size:18px;font-weight:600;color:#333' }, n0.HOST),
-							E('span', { 'style': 'font-size:12px;color:#4caf50;background:#e8f5e9;padding:2px 8px;border-radius:10px' }, _('Ready'))
-						]),
-						E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:10px 0' }, [
-							E('div', { 'style': 'text-align:center' }, [
-								E('div', { 'style': 'font-size:11px;color:#888;margin-bottom:4px' }, _('Scanned')),
-								E('div', { 'style': 'font-size:13px;font-family:monospace;color:#555;background:#f5f5f5;padding:4px 6px;border-radius:6px' }, n0.TEMP_IP)
+				var curNodes = nodes.filter(function (n) { return n.SOURCE === 'current'; });
+
+				function execDeploy(n) {
+					return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n.TEMP_IP]);
+				}
+
+				function deployOne(n) {
+					var cur = n.SOURCE === 'current';
+					ui.showModal(cur ? _('Sync Mode') : _('Deploy'), [
+						E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
+							(cur ? _('Syncing to %s, please wait...') : _('Deploying to %s, please wait...')).format(n.HOST))
+					]);
+					// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' })
+					return execDeploy(n)
+					.then(function (r) {
+						var out = ((r.stdout || '') + (r.stderr || '')).trim();
+						if (r.code !== 0) {
+							showMeshModal(_('Deploy'), out || _('Deploy failed.'), null);
+							return;
+						}
+						var m = out.match(/lan_ip=([0-9.]+)/);
+						ui.showModal(cur ? _('Sync Mode') : _('Deploy'), [
+							E('div', { 'style': 'text-align:center;padding:16px 0' }, [
+								E('div', { 'style': 'width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:#e8f5e9;display:flex;align-items:center;justify-content:center' }, [
+									E('span', { 'style': 'font-size:32px;color:#4caf50;line-height:1' }, '✓')
+								]),
+								E('p', { 'style': 'font-size:16px;font-weight:600;color:#333;margin:0 0 6px' },
+									cur ? _('Sync successful') : _('Deploy successful')),
+								E('p', { 'style': 'font-size:12px;color:#888;margin:0 0 12px' }, n.HOST),
+								m ? E('a', {
+									'class': 'btn cbi-button-apply', target: '_blank',
+									href: 'http://' + m[1] + '/',
+									'style': 'display:inline-flex;align-items:center;gap:6px;white-space:normal;word-break:break-all;text-align:center'
+								}, '👉 ' + _('Open child node LuCI') + ' (http://' + m[1] + '/)') : ''
 							]),
-							E('div', { 'style': 'font-size:20px;color:#4caf50' }, '→'),
-							E('div', { 'style': 'text-align:center' }, [
-								E('div', { 'style': 'font-size:11px;color:#888;margin-bottom:4px' }, _('After Join')),
-								E('div', { 'style': 'font-size:13px;font-family:monospace;color:#1565c0;background:#e3f2fd;padding:4px 6px;border-radius:6px;font-weight:600' }, n0.SUGGEST_IP)
-							])
-						]),
-						E('div', { 'style': 'display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:10px;font-size:12px;color:#666' }, [
-							E('span', null, 'GW: ' + n0.GW),
-							E('span', null, 'MASK: ' + n0.MASK),
-							E('span', null, _('Source') + ': ' + n0.SOURCE)
-						]),
-						nodes.length > 1 ? E('div', { 'style': 'margin-top:10px;padding:6px 10px;background:#fff3e0;border-left:3px solid #ff9800;border-radius:4px;font-size:12px;color:#e65100;text-align:left' },
-							_('Multiple child nodes found, deploy one at a time.')) : ''
-					]),
+							E('div', { 'class': 'right' },
+								E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
+						]);
+					}).catch(function (e) {
+						showMeshModal(_('Deploy'), _('Execution failed: %s').format(e.message || e), null);
+					});
+				}
+
+				function deployAll() {
+					ui.showModal(_('Sync Mode'), [
+						E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
+							_('Syncing to %d child nodes, please wait...').format(curNodes.length))
+					]);
+					var results = [];
+					return curNodes.reduce(function (p, n) {
+						return p.then(function () {
+							return execDeploy(n).then(function (r) {
+								results.push(n.HOST + ' (' + n.SUGGEST_IP + '): ' +
+									(r.code === 0 ? _('OK') : _('Failed')));
+							}).catch(function (e) {
+								results.push(n.HOST + ': ' + (e.message || e));
+							});
+						});
+					}, Promise.resolve()).then(function () {
+						showMeshModal(_('Sync Mode'), results.join('\n'), null);
+					});
+				}
+
+				ui.showModal(_('Child Nodes'), [
+					E('div', { 'style': 'padding:8px 0;max-height:60vh;overflow-y:auto' },
+						nodes.map(function (n) {
+							var cur = n.SOURCE === 'current';
+							return E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee' }, [
+								E('div', { 'style': 'flex:1;min-width:160px;text-align:left' }, [
+									E('div', { 'style': 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
+										E('span', { 'style': 'font-size:15px;font-weight:600;color:#333' }, n.HOST),
+										E('span', { 'style': 'font-size:12px;color:#4caf50;background:#e8f5e9;padding:2px 8px;border-radius:10px' },
+											cur ? _('Deployed') : _('Ready'))
+									]),
+									E('div', { 'style': 'font-size:12px;color:#666;margin-top:4px;font-family:monospace' },
+										n.TEMP_IP + ' → ' + n.SUGGEST_IP +
+										(cur ? '' : '  GW: ' + n.GW + '  ' + _('Source') + ': ' + n.SOURCE))
+								]),
+								E('button', {
+									'class': 'btn cbi-button-apply',
+									'click': ui.createHandlerFn(this, deployOne, n)
+								}, cur ? _('Sync Mode') : _('Deploy')),
+								E('a', { 'class': 'btn', target: '_blank', href: 'http://' + n.TEMP_IP + '/'}, _('Open'))
+							]);
+						})),
 					E('div', { 'class': 'button-row' }, [
-						E('button', {
-							'class': 'btn cbi-button-apply',
-							'click': ui.createHandlerFn(this, function () {
-								ui.showModal(_('Deploy'), [
-									E('p', { 'class': 'spinning', 'style': 'padding:16px 0 16px 32px;margin:0' },
-										_('Deploying to %s, please wait...').format(n0.HOST))
-								]);
-								// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' })
-								return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n0.TEMP_IP]).then(function (r) {
-									var out = ((r.stdout || '') + (r.stderr || '')).trim();
-									if (r.code !== 0) {
-										showMeshModal(_('Deploy'), out || _('Deploy failed.'));
-										return;
-									}
-									var m = out.match(/lan_ip=([0-9.]+)/);
-									ui.showModal(_('Deploy'), [
-										E('div', { 'style': 'text-align:center;padding:16px 0' }, [
-											E('div', { 'style': 'width:56px;height:56px;margin:0 auto 12px;border-radius:50%;background:#e8f5e9;display:flex;align-items:center;justify-content:center' }, [
-												E('span', { 'style': 'font-size:32px;color:#4caf50;line-height:1' }, '✓')
-											]),
-											E('p', { 'style': 'font-size:16px;font-weight:600;color:#333;margin:0 0 6px' }, _('Deploy successful')),
-											E('p', { 'style': 'font-size:12px;color:#888;margin:0 0 12px' }, _('Child node is now online')),
-											m ? E('a', {
-												'class': 'btn cbi-button-apply', target: '_blank',
-												href: 'http://' + m[1] + '/',
-												'style': 'display:inline-flex;align-items:center;gap:6px;white-space:normal;word-break:break-all;text-align:center'
-											}, '👉 ' + _('Open child node LuCI') + ' (http://' + m[1] + '/)') : ''
-										]),
-										E('div', { 'class': 'right' },
-											E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close')))
-									]);
-								}).catch(function (e) {
-									showMeshModal(_('Deploy'), _('Execution failed: %s').format(e.message || e));
-								});
-							})
-						}, _('Deploy to Child Node')),
+						curNodes.length > 1 ? E('button', {
+							'class': 'btn cbi-button-apply', 'click': ui.createHandlerFn(this, deployAll)
+						}, _('Sync All (%d)').format(curNodes.length)) : '',
 						E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel'))
 					])
 				]);
 			}).catch(function (e) {
-				showMeshModal(_('Child Nodes'), _('Execution failed: %s').format(e.message || e));
+				showMeshModal(_('Child Nodes'), _('Execution failed: %s').format(e.message || e), null);
 			});
 		};
 
@@ -1406,6 +1432,7 @@ return view.extend({
 			var opts = map && map.lookupOption(name, 'main');
 			return (opts && opts[0]) ? opts[0].formvalue('main') : '';
 		};
+		var is_band_mode = val('band_mode') === '0';
 		var newIp = val('lan_proto') === 'static' ? val('lan_ip') : '';
 		var ipChanged = !!(newIp && newIp !== window.location.hostname);
 
@@ -1413,7 +1440,7 @@ return view.extend({
 			ui.changes.apply(ipChanged ? false : (mode == '0'));
 
 			if (ipChanged)
-				window.setTimeout(function() { ui.awaitReconnect(newIp); }, 4500);
+				window.setTimeout(function() { ui.awaitReconnect(newIp); }, is_band_mode ? 5000 : 1500);
 		});
 	}
 });

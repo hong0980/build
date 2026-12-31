@@ -1136,6 +1136,9 @@ msgstr "正在扫描子节点……"
 msgid "Child Nodes"
 msgstr "子节点"
 
+msgid "Deploy to Child Node"
+msgstr "部署到子节点"
+
 msgid "No child node found."
 msgstr "未扫描到子节点。"
 
@@ -1174,3 +1177,39 @@ msgstr "打开子节点 LuCI"
 
 msgid "Deploy failed."
 msgstr "部署失败。"
+
+msgid "Deployed"
+msgstr "已部署"
+
+msgid "Sync Mode"
+msgstr "同步模式"
+
+msgid "Syncing to %s, please wait..."
+msgstr "正在同步到 %s，请稍候..."
+
+msgid "Sync successful"
+msgstr "同步成功"
+
+msgid "Syncing to %d child nodes, please wait..."
+msgstr "正在同步到 %d 台子路由，请稍候..."
+
+msgid "Sync All (%d)"
+msgstr "全部同步 (%d)"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "OK"
+msgstr "成功"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Child Routers"
+msgstr "子路由器"
+
+msgid "Add new routers one at a time. Deployed routers can sync the current settings individually or all at once."
+msgstr "新路由器逐台添加。已部署的路由器可单个或批量同步当前设置。"
+
+msgid "Add/Sync Router"
+msgstr "添加/同步路由器"
