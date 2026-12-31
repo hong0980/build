@@ -1114,3 +1114,99 @@ msgstr "正在部署到 %s，请稍候……"
 
 msgid "Scanning for child nodes..."
 msgstr "正在扫描子节点……"
+
+msgid "How often the daemon dynamically checks and updates the mesh configuration. Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10."
+msgstr "守护进程动态检查并更新 mesh 配置的频率。最小 10，小于 10 会被守护进程强制改回 10。默认：10。"
+
+msgid "Hashed to generate the actual mesh network ID. No spaces. <b>Must match on all nodes.</b> Default: --__"
+msgstr "经哈希生成实际的 mesh 网络 ID。不能有空格。<b>所有节点必须一致。</b>默认：--__"
+
+msgid "SHA256-hashed to produce the mesh encryption key. No spaces. <b>Must match on all nodes.</b>"
+msgstr "经 SHA256 哈希生成 mesh 加密密钥。不能有空格。<b>所有节点必须一致。</b>"
+
+msgid "Spaces are not allowed."
+msgstr "不能包含空格。"
+
+msgid "Firewall zone used for the mesh, e.g. lan or guest. The zone must exist in the firewall config, otherwise lan is used. In CPE mode the mesh is forced to the wan zone. May differ per node. Default: lan."
+msgstr "mesh 使用的防火墙区域，如 lan 或 guest。该区域必须存在于防火墙配置中，否则使用 lan。CPE 模式下 mesh 强制使用 wan 区域。各节点可不同。默认：lan。"
+
+msgid "The wan and wan6 zones are not valid for the mesh network except in CPE mode."
+msgstr "除 CPE 模式外，wan 和 wan6 区域不能用于 mesh 网络。"
+
+msgid "Base SSID for the access point. Spaces are removed, truncated to 22 chars with suffix enabled, 30 without. Leave empty to use MeshGate if the wireless config still has the default OpenWrt SSID."
+msgstr "接入点的基础 SSID。空格会被删除，启用后缀时截断为 22 个字符，否则 30 个。若无线配置仍是默认 OpenWrt SSID，留空则使用 MeshGate。"
+
+msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates. Default: 5."
+msgstr "不稳定的邻居路径需持续的检查周期数，达到后激活路径稳定。默认：5。"
+
+msgid "Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. Valid only with mobility level 0, AP gate enabled and not on a portal node; in Auto Detect mode it has no effect while the node is acting as portal."
+msgstr "节点仅作 AP：使用 mesh 回程但不参与路由和转发。当节点在 2 个以上对等节点范围内时可避免不稳定的多跳路径。仅在移动等级 0、AP 网关启用且非 portal 节点时有效；自动检测模式下节点充当 portal 时无效。"
+
+msgid "Base SSID for the AP attached to the vxlan tunnel. Spaces are removed, truncated to 22 chars with suffix, 30 without. Default: VTunnel."
+msgstr "vxlan 隧道所附 AP 的基础 SSID。空格会被删除，带后缀时截断为 22 个字符，否则 30 个。默认：VTunnel。"
+
+msgid "Mesh Forwarding"
+msgstr "Mesh 转发"
+
+msgid "Forward traffic for other mesh nodes. Forced off in Leech Mode. Default: enabled."
+msgstr "为其他 mesh 节点转发流量。Leech 模式下强制关闭。默认：启用。"
+
+msgid "Gate Announcements"
+msgstr "网关公告"
+
+msgid "Announce this node as a mesh gate. Forced off when AP gate is disabled or in Leech Mode. Default: enabled."
+msgstr "将本节点公告为 mesh 网关。AP 网关禁用或 Leech 模式下强制关闭。默认：启用。"
+
+msgid "Retry Timeout (ms)"
+msgstr "重试超时 (ms)"
+
+msgid "HWMP path request retry timeout. Default: 255."
+msgstr "HWMP 路径请求重试超时。默认：255。"
+
+msgid "Confirm Timeout (ms)"
+msgstr "确认超时 (ms)"
+
+msgid "HWMP path confirmation timeout. Default: 255."
+msgstr "HWMP 路径确认超时。默认：255。"
+
+msgid "Holding Timeout (ms)"
+msgstr "保持超时 (ms)"
+
+msgid "HWMP path holding timeout. Default: 255."
+msgstr "HWMP 路径保持超时。默认：255。"
+
+msgid "Peer Link Timeout (ms)"
+msgstr "对等链路超时 (ms)"
+
+msgid "Peer link inactivity timeout. Default: 500."
+msgstr "对等链路不活动超时。默认：500。"
+
+msgid "HWMP Root Mode"
+msgstr "HWMP 根模式"
+
+msgid "Proactive path announcement mode. Default: disabled."
+msgstr "主动路径公告模式。默认：禁用。"
+
+msgid "Proactive RANN, no reply"
+msgstr "主动 RANN，不回复"
+
+msgid "Proactive RANN, reply"
+msgstr "主动 RANN，回复"
+
+msgid "Proactive PREQ, no reply"
+msgstr "主动 PREQ，不回复"
+
+msgid "Proactive PREQ, reply"
+msgstr "主动 PREQ，回复"
+
+msgid "HWMP Root Interval (ms)"
+msgstr "HWMP 根间隔 (ms)"
+
+msgid "Interval between proactive path announcements. Default: 5000."
+msgstr "主动路径公告的间隔。默认：5000。"
+
+msgid "HWMP Path to Root Timeout (ms)"
+msgstr "HWMP 到根路径超时 (ms)"
+
+msgid "Active path to root timeout. Default: 6000."
+msgstr "到根的活动路径超时。默认：6000。"

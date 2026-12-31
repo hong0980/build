@@ -38,6 +38,7 @@ restore() {
 
 	config_load mesh_node
 	config_list_foreach main old_init restore_service
+	config_list_foreach main init     restore_service
 
 	for config in dhcp network firewall wireless; do
 		[ -f "$dir/$config" ] && cp -fp "$dir/$config" "/etc/config/$config"
@@ -328,7 +329,7 @@ do_services() {
 }
 
 do_mesh11sd() {
-	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd)")
+	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd.setup)")
 	[ "$m11_hash" = "$old_m11_hash" ] && return 1
 	uci -q set mesh_node.main.old_m11_hash="$m11_hash"
 	return 0
@@ -367,7 +368,7 @@ exit_mesh11sd() {
 }
 
 enter_mesh11sd() {
-	local sec config
+	local sec config svc
 	for config in mesh11sd wireless dhcp network firewall system; do
 		rm -f "/etc/config/${config}_mesh11sd_default"
 	done
@@ -378,6 +379,10 @@ enter_mesh11sd() {
 		uci -q del network."$sec"
 		uci -q del_list "network.$BR_DEV.ports=$sec" 2>/dev/null
 	done
+	for svc in $(uci -q get mesh_node.main.old_init) $(uci -q get mesh_node.main.init); do
+		[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" enable 2>/dev/null
+	done
+	uci -q del mesh_node.main.old_init
 	uci -q commit wireless
 	uci -q commit network
 	uci -q set mesh11sd.setup.enabled="$m11_enable"
