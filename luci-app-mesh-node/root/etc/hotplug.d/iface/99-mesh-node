@@ -41,6 +41,7 @@
 	}
 
 	unbind_watchdog() {
+		mkdir -p "$STATE_DIR"
 		[ -f "$STATE_DIR/unbind_watchdog.pid" ] &&
 			kill -0 "$(cat "$STATE_DIR/unbind_watchdog.pid")" 2>/dev/null && return 0
 		(
@@ -84,7 +85,7 @@
 		return 0
 	}
 
-	cur_ip="$(uci -q get mesh_node.main.lan_ip)";
+	cur_ip="$(uci -q get mesh_node.main.lan_ip)"
 	[ -n "$cur_ip" ] && printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"","MASK":"","TEMP_IP":"%s","SOURCE":"current"}\n' "$(uci -q get system.@system[0].hostname)" "$cur_ip" "$cur_ip" > "/tmp/run/current.json"
 	if [ "$INTERFACE_NAME" = "lan" ]; then
 		DEV="${DEVICE:-br-lan}"
@@ -233,7 +234,7 @@
 		[ "$cand" = "$GW" ] && return 0
 		printf '%s\n' "$CUR_IPS" | grep -Fqx "$cand" && return 0
 
-		ip neigh show dev "$DEV" 2>/dev/null | awk '$2 == "lladdr" {print $1}' | grep -Fqx "$cand" && return 0
+		ip neigh show dev "$DEV" 2>/dev/null | awk '$4 == "lladdr" {print $1}' | grep -Fqx "$cand" && return 0
 		awk -v c="$cand" '$3 != "0x0" && $1 == c {found=1} END {exit !found}' /proc/net/arp 2>/dev/null && return 0
 
 		arping -f -c 1 -w 1 -I "$DEV" "$cand" >/dev/null 2>&1 && return 0
@@ -342,21 +343,23 @@
 	}
 
 	fw_watch() {
+		mkdir -p "$STATE_DIR"
+		[ -f "$STATE_DIR/fw_watch.pid" ] &&
+			kill -0 "$(cat "$STATE_DIR/fw_watch.pid")" 2>/dev/null && return 0
 		(
 			while [ -f "$STATE_DIR/done" ]; do
 				[ "$(cat "$STATE_DIR/source" 2>/dev/null)" = "wan" ] || break
 				[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && break
-				sleep 15
-				[ -f "$STATE_DIR/done" ] || break
-				[ "$(cat "$STATE_DIR/source" 2>/dev/null)" = "wan" ] || break
-				[ "$(uci -q get mesh_node.main.enabled)" = "1" ] && break
-				nft list chain inet fw4 input_wan 2>/dev/null | grep -q 'ap-temp-wan' && continue
-				if nft insert rule inet fw4 input_wan ip saddr "$1" \
-					tcp dport '{ 22, 80, 443 }' counter accept comment '"ap-temp-wan"' 2>/dev/null; then
-					log "wan: firewall rule re-inserted"
+				if ! nft list chain inet fw4 input_wan 2>/dev/null | grep -q 'ap-temp-wan'; then
+					nft insert rule inet fw4 input_wan ip saddr "$1" \
+						tcp dport '{ 22, 80, 443 }' counter accept comment '"ap-temp-wan"' 2>/dev/null &&
+						log "wan: firewall rule re-inserted"
 				fi
+				sleep 3
 			done
+			rm -f "$STATE_DIR/fw_watch.pid"
 		) >/dev/null 2>&1 &
+		echo $! > "$STATE_DIR/fw_watch.pid"
 	}
 
 	dhcp_probe() {
@@ -380,12 +383,13 @@
 		count="$(uci -q get mesh_node.main.announce_count)"
 		uci set mesh_node.main.announce_count="$(( ${count:-0} + 1 ))"
 		uci commit mesh_node
-		tmp_json="${STATE_DIR}/suggested.json.tmp"
+		tmp_json="${STATE_DIR}/suggested.json.tmp-$2"
 		printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"%s","MASK":"%s","TEMP_IP":"%s","SOURCE":"%s"}\n' \
 			"$HOST_TAG" "$PICKED" "$GW" "$MASK" "$1" "$2" > "$tmp_json" &&
 			mv "$tmp_json" "$STATE_DIR/suggested.json"
 		printf '%s\n' "$2" > "$STATE_DIR/source"
 		printf '%s\n' "$GW" > "$STATE_DIR/done"
+		printf '%s\n' "$(date +%s)" > "$STATE_DIR/last-$2"
 		printf '{"HOST":"%s","SUGGEST_IP":"%s","GW":"%s","MASK":"%s","TEMP_IP":"%s","SOURCE":"current"}\n' "$HOST_TAG" "$PICKED" "$GW" "$MASK" "$PICKED" > "/tmp/run/current.json"
 		log "done: source=$2 temp=$1 suggest=$PICKED gw=$GW mask=$MASK host=$HOST_TAG"
 	}
@@ -398,6 +402,8 @@
 
 	ensure_watchdog
 	if [ "${ACTION:-}" = "ifdown" ]; then
+		[ "$INTERFACE_NAME" = "wan" -a "$(uci -q get mesh_node.main.wan_proto)" = "bridge" ] && exit 0
+		[ -d "$STATE_DIR" ] || exit 0
 		mkdir "$DOWN_LOCK_DIR" 2>/dev/null || exit 0
 		trap 'rmdir "$DOWN_LOCK_DIR" 2>/dev/null || true' EXIT
 		if [ "$INTERFACE_NAME" = "lan" -a "$(uci -q get mesh_node.main.wan_proto)" != "bridge" ]; then
@@ -407,6 +413,7 @@
 			fw_delete
 			policy_cleanup
 			clear_result_if_source wan
+			[ "$INTERFACE_NAME" = "lan" ] && clear_result_if_source lan
 		fi
 		exit 0
 	fi
@@ -436,14 +443,11 @@
 		NOW="$(date +%s)"
 		LAST="$(cat "$STATE_DIR/last-wan" 2>/dev/null || echo 0)"
 		[ $((NOW - LAST)) -lt 120 ] && exit 0
-		printf '%s\n' "$NOW" > "$STATE_DIR/last-wan"
 		log "wan: start dev=$DEV host=$HOST_TAG"
 
 		if [ "$(uci -q get network.wan.hostname)" != "$HOST_TAG" ]; then
 			uci set network.wan.hostname="$HOST_TAG" &&
 				uci commit network >/dev/null 2>&1 || true
-			ifup wan >/dev/null 2>&1 || true
-			sleep 2
 		fi
 
 		try=0
@@ -507,10 +511,9 @@
 	trap 'dns_restore; rmdir "$UP_LOCK_DIR" 2>/dev/null || true' EXIT
 
 	NOW="$(date +%s)"
-	LAST="$(cat "$STATE_DIR/last" 2>/dev/null || echo 0)"
+	LAST="$(cat "$STATE_DIR/last-lan" 2>/dev/null || echo 0)"
 	[ $((NOW - LAST)) -lt 120 ] && exit 0
-	printf '%s\n' "$NOW" > "$STATE_DIR/last"
-	rm -f "$ENV_FILE" "$STATE_DIR/suggested.json"
+	rm -f "$ENV_FILE"
 	log "lan: start dev=$DEV host=$HOST_TAG"
 	cleanup_temp_ip
 
