@@ -23,14 +23,35 @@ msgstr "mesh11sd 设置"
 msgid "batadv Settings"
 msgstr "batadv 设置"
 
+msgid "Deploy Nodes"
+msgstr "部署节点"
+
 msgid "Other"
 msgstr "其他"
 
 msgid "Close"
 msgstr "关闭"
 
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Save"
+msgstr "保存"
+
 msgid "Enable"
 msgstr "启用"
+
+msgid "Node Role"
+msgstr "节点角色"
+
+msgid "Standalone"
+msgstr "独立模式"
+
+msgid "Controller (main node)"
+msgstr "主节点"
+
+msgid "Child node"
+msgstr "子节点"
 
 msgid "Network Mode"
 msgstr "网络模式"
@@ -73,6 +94,21 @@ msgstr "网关 / DNS"
 
 msgid "Upstream router IP, used as the default gateway and DNS server for this node"
 msgstr "上游路由器 IP，用作本节点的默认网关和 DNS 服务器"
+
+msgid "Subnet Mask"
+msgstr "子网掩码"
+
+msgid "LAN subnet mask for this node, should match the upstream network. e.g. 255.255.255.0"
+msgstr "本节点 LAN 的子网掩码，应与上游网络一致。例如 255.255.255.0"
+
+msgid "detected free address"
+msgstr "检测到的空闲地址"
+
+msgid "detected upstream gateway"
+msgstr "检测到的上级网关"
+
+msgid "detected subnet mask"
+msgstr "检测到的子网掩码"
 
 msgid "Backhaul Mode"
 msgstr "回程模式"
@@ -458,8 +494,8 @@ msgstr "调试"
 msgid "Check Interval (s)"
 msgstr "检查间隔（秒）"
 
-msgid "How often the daemon dynamically checks and updates the mesh configuration. Default: 10."
-msgstr "守护进程动态检查并更新网状配置的频率。默认：10。"
+msgid "How often the daemon dynamically checks and updates the mesh configuration. Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10."
+msgstr "守护进程动态检查并更新 mesh 配置的频率。最小 10，小于 10 会被守护进程强制改回 10。默认：10。"
 
 msgid "Loop Interval Delta (s)"
 msgstr "循环间隔增量（秒）"
@@ -491,14 +527,17 @@ msgstr "启用并锁定（commit_all）"
 msgid "Mesh ID Seed"
 msgstr "网状 ID 种子"
 
-msgid "Hashed to generate the actual mesh network ID. <b>Must match on all nodes.</b> Default: --__"
-msgstr "经哈希生成实际的网状网络标识。<b>必须与所有节点一致。</b>默认：--__"
+msgid "Hashed to generate the actual mesh network ID. No spaces. <b>Must match on all nodes.</b> Default: --__"
+msgstr "经哈希生成实际的 mesh 网络 ID。不能有空格。<b>所有节点必须一致。</b>默认：--__"
 
 msgid "Mesh Encryption Key Seed"
 msgstr "网状加密密钥种子"
 
-msgid "SHA256-hashed to produce the mesh encryption key. <b>Must match on all nodes.</b>"
-msgstr "经 SHA256 哈希生成网状加密密钥。<b>必须与所有节点一致。</b>"
+msgid "SHA256-hashed to produce the mesh encryption key. No spaces. <b>Must match on all nodes.</b>"
+msgstr "经 SHA256 哈希生成 mesh 加密密钥。不能有空格。<b>所有节点必须一致。</b>"
+
+msgid "Spaces are not allowed."
+msgstr "不能包含空格。"
 
 msgid "Mesh Band"
 msgstr "网状工作频段"
@@ -530,11 +569,11 @@ msgstr "允许同时启用多个网状接口，例如在多个无线网卡上。
 msgid "Mesh Firewall Zone"
 msgstr "网状防火墙区域"
 
-msgid "Firewall zone used for the mesh, e.g. lan or guest. The wan and wan6 zones are not valid. May differ per node. Default: lan."
-msgstr "mesh 使用的防火墙区域，例如 lan 或 guest。wan 和 wan6 区域无效。各节点可以不同。默认：lan。"
+msgid "Firewall zone used for the mesh, e.g. lan or guest. The zone must exist in the firewall config, otherwise lan is used. In CPE mode the mesh is forced to the wan zone. May differ per node. Default: lan."
+msgstr "mesh 使用的防火墙区域，如 lan 或 guest。该区域必须存在于防火墙配置中，否则使用 lan。CPE 模式下 mesh 强制使用 wan 区域。各节点可不同。默认：lan。"
 
-msgid "The wan and wan6 zones are not valid for the mesh network."
-msgstr "wan 和 wan6 区域不能用于 mesh 网络。"
+msgid "The wan and wan6 zones are not valid for the mesh network except in CPE mode."
+msgstr "除 CPE 模式外，wan 和 wan6 区域不能用于 mesh 网络。"
 
 msgid "Country Code"
 msgstr "国家/地区代码"
@@ -662,8 +701,8 @@ msgstr "仅在非网状回程独占的无线网卡上启用"
 msgid "AP SSID"
 msgstr "AP 接入点 SSID"
 
-msgid "Base SSID for the access point. Max 22 chars with suffix enabled, 30 without. Leave empty to use the SSID from wireless config."
-msgstr "AP 的基础 SSID 名称。启用后缀时最长 22 字符，禁用时最长 30 字符。留空则使用 wireless 配置中的 SSID。"
+msgid "Base SSID for the access point. Spaces are removed, truncated to 22 chars with suffix enabled, 30 without. Leave empty to use MeshGate if the wireless config still has the default OpenWrt SSID."
+msgstr "接入点的基础 SSID。空格会被删除，启用后缀时截断为 22 个字符，否则 30 个。若无线配置仍是默认 OpenWrt SSID，留空则使用 MeshGate。"
 
 msgid "SSID Suffix"
 msgstr "SSID 后缀"
@@ -737,8 +776,8 @@ msgstr "防止因多路径信号抖动导致路径频繁切换。移动性级别
 msgid "Reactive Path Stabilisation Threshold"
 msgstr "响应式路径稳定化阈值"
 
-msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates. Default: 10."
-msgstr "不稳定的邻居路径需持续存在的检查间隔数，达到后才激活路径稳定。默认：10。"
+msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates. Default: 5."
+msgstr "不稳定的邻居路径需持续的检查周期数，达到后激活路径稳定。默认：5。"
 
 msgid "MAC Forced Forwarding"
 msgstr "MAC 强制转发"
@@ -755,8 +794,8 @@ msgstr "在网关桥接接口上启用代理 ARP。默认：启用。"
 msgid "Leech Mode"
 msgstr "寄生模式"
 
-msgid "Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. Valid only with mobility level 0 and not on a portal node; in Auto Detect mode it has no effect while the node is acting as portal."
-msgstr "节点仅作为 AP，借用网状回程但不参与路由或转发。适用于覆盖范围内有 2 个以上对等节点、避免产生不稳定多跳路径的场景。仅在移动性级别 0 且非门户节点时有效；在自动检测模式下，节点担任门户期间此选项不起作用。"
+msgid "Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. Valid only with mobility level 0, AP gate enabled and not on a portal node; in Auto Detect mode it has no effect while the node is acting as portal."
+msgstr "节点仅作 AP：使用 mesh 回程但不参与路由和转发。当节点在 2 个以上对等节点范围内时可避免不稳定的多跳路径。仅在移动等级 0、AP 网关启用且非 portal 节点时有效；自动检测模式下节点充当 portal 时无效。"
 
 msgid "TX Power (dBm)"
 msgstr "发射功率（dBm）"
@@ -815,8 +854,8 @@ msgstr "vxlan 隧道网络的接口代价。范围 0–65534，设为 0 则禁�
 msgid "VXLAN AP SSID"
 msgstr "VXLAN AP SSID"
 
-msgid "Base SSID for the AP attached to the vxlan tunnel. Max 22 chars with suffix, 30 without. Default: VTunnel."
-msgstr "连接到 vxlan 隧道的 AP 基础 SSID。启用后缀时最长 22 字符，禁用时最长 30 字符。默认：VTunnel。"
+msgid "Base SSID for the AP attached to the vxlan tunnel. Spaces are removed, truncated to 22 chars with suffix, 30 without. Default: VTunnel."
+msgstr "vxlan 隧道所附 AP 的基础 SSID。空格会被删除，带后缀时截断为 22 个字符，否则 30 个。默认：VTunnel。"
 
 msgid "VXLAN AP Encryption"
 msgstr "VXLAN AP 加密方式"
@@ -950,201 +989,6 @@ msgstr "最大对等链路数"
 msgid "Maximum number of peer links allowed per node. Default: 16."
 msgstr "每个节点允许的最大 Peer 链路数。默认：16。"
 
-msgid "Hostname"
-msgstr "主机名"
-
-msgid "Disabled Services"
-msgstr "禁用的服务"
-
-msgid "Services selected here will be stopped and disabled on save"
-msgstr "此处勾选的服务将在保存时被停止并禁止开机自启"
-
-msgid "Bridge + DHCP"
-msgstr "桥接 + DHCP"
-
-msgid "AP/Mesh node: WAN bridged to LAN, IP assigned by upstream router"
-msgstr "AP/Mesh 节点：WAN 桥接至 LAN，IP 由上游路由器分配"
-
-msgid "Bridge + Static IP"
-msgstr "桥接 + 静态 IP"
-
-msgid "AP/Mesh node: WAN bridged to LAN, fixed node IP"
-msgstr "AP/Mesh 节点：WAN 桥接至 LAN，固定节点 IP"
-
-msgid "PPPoE + Default"
-msgstr "PPPoE + 默认"
-
-msgid "Gateway: dial-up on this device, LAN managed by system"
-msgstr "网关：本机拨号，LAN 由系统管理"
-
-msgid "DHCP WAN + Default"
-msgstr "DHCP WAN + 默认"
-
-msgid "Gateway: WAN via DHCP, LAN managed by system"
-msgstr "网关：WAN 通过 DHCP 获取 IP，LAN 由系统管理"
-
-msgid "Custom"
-msgstr "自定义"
-
-msgid "configure WAN and LAN manually"
-msgstr "手动配置 WAN 和 LAN"
-
-msgid "detected free address"
-msgstr "检测到的空闲地址"
-
-msgid "detected upstream gateway"
-msgstr "检测到的上级网关"
-
-msgid "Subnet Mask"
-msgstr "子网掩码"
-
-msgid "detected subnet mask"
-msgstr "检测到的子网掩码"
-
-msgid "LAN subnet mask for this node, should match the upstream network. e.g. 255.255.255.0"
-msgstr "本节点 LAN 的子网掩码，应与上游网络一致。例如 255.255.255.0"
-
-msgid "Restore First-use Config"
-msgstr "恢复首次使用配置"
-
-msgid "Restore the backup configs from first use, clear all mesh_node settings and reboot."
-msgstr "恢复首次使用时的备份配置，清除所有 mesh_node 设置并重启。"
-
-msgid "Restore and Reboot"
-msgstr "恢复并重启"
-
-msgid "All mesh_node settings will be cleared and the first-use backup configs restored. The device will reboot."
-msgstr "所有 mesh_node 设置将被清除，并恢复首次使用时的备份配置。设备将重启。"
-
-msgid "Restoring"
-msgstr "正在恢复"
-
-msgid "Restoring backup configs and rebooting..."
-msgstr "正在恢复备份配置并重启……"
-
-msgid "After reboot, the LAN IP will return to %s. Please reconnect and open LuCI at that address."
-msgstr "重启后 LAN IP 将恢复为 %s，请重新连接并用该地址打开 LuCI。"
-
-msgid "Deploy Nodes"
-msgstr "部署子节点"
-
-msgid "Node Role"
-msgstr "节点角色"
-
-msgid "Standalone"
-msgstr "独立模式"
-
-msgid "Controller (main node)"
-msgstr "主节点"
-
-msgid "Child node"
-msgstr "子节点"
-
-msgid "Child Node Password"
-msgstr "子节点密码"
-
-msgid "Root password (SSH) of the child node to deploy. Leave empty if none. Saved on this node."
-msgstr "待部署子节点的 root 密码（SSH），没有则留空，保存在本节点。"
-
-msgid "Scan Child Nodes"
-msgstr "扫描子节点"
-
-msgid "Deploy Child Node"
-msgstr "部署子节点"
-
-msgid "Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed."
-msgstr "扫描子节点并将当前设置部署到该节点。子节点逐台部署，上一台部署完成后再插入下一台。"
-
-msgid "Scan and Deploy"
-msgstr "扫描并部署"
-
-msgid "Child Nodes"
-msgstr "子节点"
-
-msgid "No child node found."
-msgstr "未扫描到子节点。"
-
-msgid "Child Node IP"
-msgstr "子节点 IP"
-
-msgid "Deploy"
-msgstr "部署"
-
-msgid "Deploy to Child Node"
-msgstr "部署到子节点"
-
-msgid "Done."
-msgstr "完成。"
-
-msgid "Address assigned to the child node by the upstream router DHCP. Auto-filled after scanning."
-msgstr "上级路由器 DHCP 分配给子节点的地址，扫描后自动填入。"
-
-msgid "Scan child nodes first."
-msgstr "请先扫描子节点。"
-
-msgid "Ready"
-msgstr "就绪"
-
-msgid "Scanned"
-msgstr "扫描到"
-
-msgid "After Join"
-msgstr "加入后"
-
-msgid "Source"
-msgstr "来源"
-
-msgid "Child node is now online"
-msgstr "子节点已上线"
-
-msgid "Multiple child nodes found, deploy one at a time."
-msgstr "扫描到多个子节点，请逐台部署。"
-
-msgid "Deploy successful"
-msgstr "部署成功"
-
-msgid "Open child node LuCI"
-msgstr "打开子节点 LuCI"
-
-msgid "Deploy failed."
-msgstr "部署失败。"
-
-msgid "Deploying to %s, please wait..."
-msgstr "正在部署到 %s，请稍候……"
-
-msgid "Scanning for child nodes..."
-msgstr "正在扫描子节点……"
-
-msgid "How often the daemon dynamically checks and updates the mesh configuration. Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10."
-msgstr "守护进程动态检查并更新 mesh 配置的频率。最小 10，小于 10 会被守护进程强制改回 10。默认：10。"
-
-msgid "Hashed to generate the actual mesh network ID. No spaces. <b>Must match on all nodes.</b> Default: --__"
-msgstr "经哈希生成实际的 mesh 网络 ID。不能有空格。<b>所有节点必须一致。</b>默认：--__"
-
-msgid "SHA256-hashed to produce the mesh encryption key. No spaces. <b>Must match on all nodes.</b>"
-msgstr "经 SHA256 哈希生成 mesh 加密密钥。不能有空格。<b>所有节点必须一致。</b>"
-
-msgid "Spaces are not allowed."
-msgstr "不能包含空格。"
-
-msgid "Firewall zone used for the mesh, e.g. lan or guest. The zone must exist in the firewall config, otherwise lan is used. In CPE mode the mesh is forced to the wan zone. May differ per node. Default: lan."
-msgstr "mesh 使用的防火墙区域，如 lan 或 guest。该区域必须存在于防火墙配置中，否则使用 lan。CPE 模式下 mesh 强制使用 wan 区域。各节点可不同。默认：lan。"
-
-msgid "The wan and wan6 zones are not valid for the mesh network except in CPE mode."
-msgstr "除 CPE 模式外，wan 和 wan6 区域不能用于 mesh 网络。"
-
-msgid "Base SSID for the access point. Spaces are removed, truncated to 22 chars with suffix enabled, 30 without. Leave empty to use MeshGate if the wireless config still has the default OpenWrt SSID."
-msgstr "接入点的基础 SSID。空格会被删除，启用后缀时截断为 22 个字符，否则 30 个。若无线配置仍是默认 OpenWrt SSID，留空则使用 MeshGate。"
-
-msgid "Number of check intervals an unstable neighbour path must persist before path stabilisation activates. Default: 5."
-msgstr "不稳定的邻居路径需持续的检查周期数，达到后激活路径稳定。默认：5。"
-
-msgid "Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. Valid only with mobility level 0, AP gate enabled and not on a portal node; in Auto Detect mode it has no effect while the node is acting as portal."
-msgstr "节点仅作 AP：使用 mesh 回程但不参与路由和转发。当节点在 2 个以上对等节点范围内时可避免不稳定的多跳路径。仅在移动等级 0、AP 网关启用且非 portal 节点时有效；自动检测模式下节点充当 portal 时无效。"
-
-msgid "Base SSID for the AP attached to the vxlan tunnel. Spaces are removed, truncated to 22 chars with suffix, 30 without. Default: VTunnel."
-msgstr "vxlan 隧道所附 AP 的基础 SSID。空格会被删除，带后缀时截断为 22 个字符，否则 30 个。默认：VTunnel。"
-
 msgid "Mesh Forwarding"
 msgstr "Mesh 转发"
 
@@ -1210,3 +1054,123 @@ msgstr "HWMP 到根路径超时 (ms)"
 
 msgid "Active path to root timeout. Default: 6000."
 msgstr "到根的活动路径超时。默认：6000。"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "Disabled Services"
+msgstr "禁用的服务"
+
+msgid "Services selected here will be stopped and disabled on save"
+msgstr "此处勾选的服务将在保存时被停止并禁止开机自启"
+
+msgid "Bridge + DHCP"
+msgstr "桥接 + DHCP"
+
+msgid "AP/Mesh node: WAN bridged to LAN, IP assigned by upstream router"
+msgstr "AP/Mesh 节点：WAN 桥接至 LAN，IP 由上游路由器分配"
+
+msgid "Bridge + Static IP"
+msgstr "桥接 + 静态 IP"
+
+msgid "AP/Mesh node: WAN bridged to LAN, fixed node IP"
+msgstr "AP/Mesh 节点：WAN 桥接至 LAN，固定节点 IP"
+
+msgid "PPPoE + Default"
+msgstr "PPPoE + 默认"
+
+msgid "Gateway: dial-up on this device, LAN managed by system"
+msgstr "网关：本机拨号，LAN 由系统管理"
+
+msgid "DHCP WAN + Default"
+msgstr "DHCP WAN + 默认"
+
+msgid "Gateway: WAN via DHCP, LAN managed by system"
+msgstr "网关：WAN 通过 DHCP 获取 IP，LAN 由系统管理"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "configure WAN and LAN manually"
+msgstr "手动配置 WAN 和 LAN"
+
+msgid "Restore First-use Config"
+msgstr "恢复首次使用配置"
+
+msgid "Restore the backup configs from first use, clear all mesh_node settings and reboot."
+msgstr "恢复首次使用时的备份配置，清除所有 mesh_node 设置并重启。"
+
+msgid "Restore and Reboot"
+msgstr "恢复并重启"
+
+msgid "All mesh_node settings will be cleared and the first-use backup configs restored. The device will reboot."
+msgstr "所有 mesh_node 设置将被清除，并恢复首次使用时的备份配置。设备将重启。"
+
+msgid "Restoring"
+msgstr "正在恢复"
+
+msgid "Restoring backup configs and rebooting..."
+msgstr "正在恢复备份配置并重启……"
+
+msgid "After reboot, the LAN IP will return to %s. Please reconnect and open LuCI at that address."
+msgstr "重启后 LAN IP 将恢复为 %s，请重新连接并用该地址打开 LuCI。"
+
+msgid "Child Node Password"
+msgstr "子节点密码"
+
+msgid "Root password (SSH) of the child node to deploy. Leave empty if none. Saved on this node."
+msgstr "待部署子节点的 root 密码（SSH），没有则留空，保存在本节点。"
+
+msgid "Deploy Child Node"
+msgstr "部署子节点"
+
+msgid "Scan for a child node and deploy the current settings to it. Deploy child nodes one at a time, plug in the next node after the previous one is deployed."
+msgstr "扫描子节点并将当前设置部署到该节点。子节点逐台部署，上一台部署完成后再插入下一台。"
+
+msgid "Scan and Deploy"
+msgstr "扫描并部署"
+
+msgid "Scanning for child nodes..."
+msgstr "正在扫描子节点……"
+
+msgid "Child Nodes"
+msgstr "子节点"
+
+msgid "No child node found."
+msgstr "未扫描到子节点。"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Scanned"
+msgstr "扫描到"
+
+msgid "After Join"
+msgstr "加入后"
+
+msgid "Source"
+msgstr "来源"
+
+msgid "Multiple child nodes found, deploy one at a time."
+msgstr "扫描到多个子节点，请逐台部署。"
+
+msgid "Deploy"
+msgstr "部署"
+
+msgid "Deploying to %s, please wait..."
+msgstr "正在部署到 %s，请稍候……"
+
+msgid "Deploy successful"
+msgstr "部署成功"
+
+msgid "Child node is now online"
+msgstr "子节点已上线"
+
+msgid "Open child node LuCI"
+msgstr "打开子节点 LuCI"
+
+msgid "Open Child Node LuCI"
+msgstr "打开子节点 LuCI"
+
+msgid "Deploy failed."
+msgstr "部署失败。"
