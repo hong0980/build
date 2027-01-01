@@ -102,6 +102,16 @@ cmd_list() {
 	rm -f "$tmp"
 }
 
+push_config_section() {
+	cfg="$1"; sec="$2"
+	for opt in $(uci -q show "$cfg.$sec" | sed -n "s/^$cfg\.$sec\.\([^.=]*\)=.*/\1/p" | sort -u); do
+		val="$(uci -q get "$cfg.$sec.$opt")"
+		[ -n "$val" ] || continue
+		val="$(printf '%s' "$val" | sed "s/'/'\\\\''/g")"
+		cmds="${cmds}uci set $cfg.$sec.$opt='$val'; "
+	done
+}
+
 cmd_deploy() {
 	sub_ip="$1"
 	[ -n "$sub_ip" ] || { log "usage: mesh-deploy deploy <ip>"; return 1; }
@@ -141,11 +151,21 @@ cmd_deploy() {
 	done
 	cmds="${cmds}uci commit mesh_node"
 
-	if [ "$(uci -q get mesh_node.main.use_batadv)" = "1" ]; then
-		push_section "$(uci -q get mesh_node.main.batadv_proto)"
-		push_section "$(uci -q get mesh_node.main.batadv_hardif)"
-		cmds="${cmds}uci commit network; "
-	fi
+	case "$(uci -q get mesh_node.main.band_mode)" in
+		2)
+			push_config_section mesh11sd setup
+			push_config_section mesh11sd mesh_params
+			cmds="${cmds}uci commit mesh11sd; "
+			;;
+		1) ;;
+		*)
+			if [ "$(uci -q get mesh_node.main.use_batadv)" = "1" ]; then
+				push_section "$(uci -q get mesh_node.main.batadv_proto)"
+				push_section "$(uci -q get mesh_node.main.batadv_hardif)"
+				cmds="${cmds}uci commit network; "
+			fi
+			;;
+	esac
 
 	pass="$(get_pass)"
 	[ -n "$pass" ] && export DROPBEAR_PASSWORD="$pass"

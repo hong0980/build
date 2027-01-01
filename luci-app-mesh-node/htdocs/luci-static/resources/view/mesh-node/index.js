@@ -649,8 +649,7 @@ return view.extend({
 			]);
 		};
 
-		o = s.taboption('mesh11sd', form.SectionValue, '_m11setup',
-			form.NamedSection, 'setup', null);
+		o = s.taboption('mesh11sd', form.SectionValue, '_m11setup', form.NamedSection, 'setup', null);
 		o.depends('band_mode', '2');
 		o.retain = true;
 		var ss = o.subsection;
@@ -660,8 +659,7 @@ return view.extend({
 		ss.tab('basic', _('Basic'));
 		ss.tab('advanced', _('Advanced'));
 
-		o = s.taboption('mesh11sd', form.SectionValue, '_m11params',
-			form.NamedSection, 'mesh_params', null, _('Mesh Parameters'));
+		o = s.taboption('mesh11sd', form.SectionValue, '_m11params', form.NamedSection, 'mesh_params', null, _('Mesh Parameters'));
 		o.depends('band_mode', '2');
 		o.retain = true;
 		var ss2 = o.subsection;
@@ -885,7 +883,7 @@ return view.extend({
 
 		o = m11opt(ss, form.Flag, 'ssid_suffix_enable', depGate().concat([{ 'vtun_enable': '1' }]), _('SSID Suffix'),
 			_('Append the last 4 digits of the mesh interface MAC to the SSID to distinguish nodes.'));
-		o.default = '1';
+		o.default = '0';
 		o.rmempty = false;
 
 		o = m11opt(ss, form.RichListValue, 'mesh_gate_encryption', depGate(), _('AP Encryption'));
@@ -995,7 +993,7 @@ return view.extend({
 			'0': [{ portal_detect: '3' }],
 			'1': [{ portal_detect: /(0|1|4|5)/ }]
 		};
-		o.default = '1';
+		o.default = '0';
 
 		o = m11opt(ss, form.Value, 'tun_id', depVtun(), _('Tunnel ID'),
 			_('VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit). Default: 69.'));
@@ -1244,7 +1242,7 @@ return view.extend({
 			_('Root password (SSH) of the child node to deploy. Leave empty if none. Saved on this node.'));
 		o.password = true;
 		o.retain = true;
-		o.depends({ role: 'controller', band_mode: /(0|1)/ });
+		o.depends({ role: 'controller' });
 		o.renderWidget = function (section_id, option_index, cfgvalue) {
 			let node = form.Value.prototype.renderWidget.apply(this, arguments);
 			(node.querySelector('.control-group') || node).appendChild(
@@ -1266,7 +1264,7 @@ return view.extend({
 		o.inputtitle = _('Add/Sync Router');
 		o.inputstyle = 'positive';
 		o.retain = true;
-		o.depends({ role: 'controller', band_mode: /(0|1)/ });
+		o.depends({ role: 'controller' });
 		o.onclick = function (ev, section_id) {
 			var pass = s.formvalue(section_id, 'sub_pass') || '';
 			ui.showModal(_('Child Nodes'), [
@@ -1413,6 +1411,7 @@ return view.extend({
 			var proto = s.formvalue('main', 'batadv_proto');
 			var hardif = s.formvalue('main', 'batadv_hardif');
 			var use_batadv = s.formvalue('main', 'use_batadv');
+			var band_mode = s.formvalue('main', 'band_mode');
 
 			function migrate(oldName, newName, defaults) {
 				if (!newName) return;
@@ -1435,7 +1434,7 @@ return view.extend({
 			var oldProto = uci.get('mesh_node', 'main', 'batadv_proto');
 			var oldHardif = uci.get('mesh_node', 'main', 'batadv_hardif');
 
-			if (enabled === '1' && use_batadv === '1') {
+			if (enabled === '1' && use_batadv === '1' && band_mode !== '1' && band_mode !== '2') {
 				migrate(oldProto, proto, { proto: 'batadv', multipath: 'off' });
 				migrate(oldHardif, hardif, { proto: 'batadv_hardif', mtu: '2304', multipath: 'off' });
 				if (proto && hardif) uci.set('network', hardif, 'master', proto);

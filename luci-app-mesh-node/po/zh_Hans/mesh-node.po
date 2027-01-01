@@ -830,6 +830,9 @@ msgstr "Portal 与所有兼容 Peer 之间的点对多点 VXLAN 隧道。需要 
 msgid "Tunnel ID"
 msgstr "隧道 ID"
 
+msgid "Point-to-multipoint VXLAN tunnel between the portal and all compatible peers. Requires <b>ip-full</b> and <b>vxlan</b> packages; ignored otherwise. Enabled by default, except in CPE mode where it is disabled by default."
+msgstr "门户与所有兼容对等节点之间的点对多点 VXLAN 隧道。需要 <b>ip-full</b> 和 <b>vxlan</b> 软件包，否则将被忽略。默认启用，但 CPE 模式下默认禁用。"
+
 msgid "VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit). Default: 69."
 msgstr "VXLAN 隧道标识符，十进制，范围 1–16777216（24 位）。默认：69。"
 
