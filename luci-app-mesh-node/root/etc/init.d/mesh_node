@@ -18,7 +18,7 @@ backup_configs() {
 	[ -f "$dir/.done" ] && return
 	[ -n "$old_lan_hash$old_wan_hash$old_mesh_hash" ] && return
 	mkdir -p "$dir"
-	for config in dhcp network firewall wireless; do
+	for config in dhcp network firewall wireless system; do
 		[ -f "/etc/config/$config" ] && cp "/etc/config/$config" "$dir/$config"
 	done
 	touch "$dir/.done"
@@ -363,8 +363,7 @@ exit_mesh11sd() {
 	/etc/init.d/mesh11sd disable 2>/dev/null || true
 	restore_snapshot
 	[ -f /www/cgi-bin/luci.original ] && \
-		cp /www/cgi-bin/luci.original /www/cgi-bin/luci && \
-		chmod 755 /www/cgi-bin/luci
+		cp /www/cgi-bin/luci.original /www/cgi-bin/luci && chmod 755 /www/cgi-bin/luci
 	for h in old_mesh_hash old_radio_hash old_lan_hash old_wan_hash \
 		old_batadv_hash old_m11_hash old_usteer_hash old_topo_hash old_hostname; do
 		uci -q del mesh_node.main.$h
@@ -404,12 +403,12 @@ enter_mesh11sd() {
 		[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" enable 2>/dev/null
 	done
 	uci -q del mesh_node.main.old_init
-	if [ "$wan_proto" = "bridge" ] || [ "$combo_mode" = "bridge_static" ]; then
+	if [ "$wan_proto" = "bridge" -o "$combo_mode" = "bridge_static" ]; then
 		uci -q del network.wan
 		uci -q del network.wan6
 		uci -q add_list "network.$BR_DEV.ports=wan"
 	fi
-	[ "$lan_proto" = "static" ] && [ -n "$lan_ip" ] && {
+	[ "$lan_proto" = "static" -a -n "$lan_ip" ] && {
 		uci -q set network.lan.ipaddr="$lan_ip"
 		uci -q set network.lan.netmask="$netmask"
 	}
@@ -537,7 +536,7 @@ start() {
 
 	uci -q set usteer.@usteer[0].enabled="$usteer_desired"
 	uci -q commit usteer
-	if [ "$band_mode" = "2" ] || [ "$old_band_mode" = "2" ]; then
+	if [ "$band_mode" = "2" -o "$old_band_mode" = "2" ]; then
 		uci -q set mesh11sd.setup.enabled="$m11_desired"
 		uci -q commit mesh11sd
 	fi
@@ -553,7 +552,7 @@ start() {
 	}
 
 	if [ "$band_mode" = "2" ]; then
-		if [ -n "$old_topo_hash" ] && [ "$topo_hash" != "$old_topo_hash" ]; then
+		if [ -n "$old_topo_hash" -a "$topo_hash" != "$old_topo_hash" ]; then
 			/etc/init.d/mesh11sd stop 2>/dev/null || true
 			restore_snapshot
 			do_network
@@ -563,7 +562,7 @@ start() {
 			return 0
 		fi
 		uci -q set mesh_node.main.old_topo_hash="$topo_hash"
-		if [ "$lan_proto" = "static" ] && [ -n "$lan_ip" ] && \
+		if [ "$lan_proto" = "static" -a -n "$lan_ip" ] && \
 		   { [ "$lan_ip" != "$(uci -q get network.lan.ipaddr)" ] || \
 		     [ "$netmask" != "$(uci -q get network.lan.netmask)" ]; }; then
 			uci -q set network.lan.ipaddr="$lan_ip"
@@ -593,6 +592,7 @@ start() {
 			uci set dropbear.main.Interface='lan'
 			uci commit dropbear
 		}
+		[ -x '/etc/init.d/ttyd' ]     && /etc/init.d/ttyd     restart
 		[ -x '/etc/init.d/dropbear' ] && /etc/init.d/dropbear restart
 	fi
 

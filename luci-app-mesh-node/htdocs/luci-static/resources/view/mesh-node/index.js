@@ -652,9 +652,9 @@ return view.extend({
 		o = s.taboption('mesh11sd', form.SectionValue, '_m11setup', form.NamedSection, 'setup', null);
 		o.depends('band_mode', '2');
 		o.parse = function (section_id) {
-			if (s.formvalue('main', 'band_mode') !== '2')
+			if (s.formvalue(section_id, 'band_mode') !== '2')
 				return true;
-			return this.super('parse', [section_id]);
+			return this.subsection.parse(section_id);
 		};
 		o.retain = true;
 		var ss = o.subsection;
@@ -668,9 +668,9 @@ return view.extend({
 		o.depends('band_mode', '2');
 		o.retain = true;
 		o.parse = function (section_id) {
-			if (s.formvalue('main', 'band_mode') !== '2')
+			if (s.formvalue(section_id, 'band_mode') !== '2')
 				return true;
-			return this.super('parse', [section_id]);
+			return this.subsection.parse(section_id);
 		};
 		var ss2 = o.subsection;
 		ss2.uciconfig = 'mesh11sd';
@@ -762,12 +762,9 @@ return view.extend({
 			o.value('2g', _('2.4 GHz (20 MHz)'));
 			o.value('2g40', _('2.4 GHz (40 MHz, default)'));
 		}
-		if (info.bands.indexOf('5g') >= 0)
-			o.value('5g', _('5 GHz'));
-		if (info.bands.indexOf('6g') >= 0)
-			o.value('6g', _('6 GHz'));
-		if (info.bands.indexOf('60g') >= 0)
-			o.value('60g', _('60 GHz'));
+		if (info.bands.indexOf('5g') >= 0)  o.value('5g', _('5 GHz'));
+		if (info.bands.indexOf('6g') >= 0)  o.value('6g', _('6 GHz'));
+		if (info.bands.indexOf('60g') >= 0) o.value('60g', _('60 GHz'));
 		var curBand = uci.get('mesh11sd', 'setup', 'auto_mesh_band');
 		if (curBand && !o.keylist.includes(curBand))
 			o.value(curBand, curBand);
