@@ -105,6 +105,20 @@ cmd_list() {
 push_config_section() {
 	cfg="$1"; sec="$2"
 	for opt in $(uci -q show "$cfg.$sec" | sed -n "s/^$cfg\.$sec\.\([^.=]*\)=.*/\1/p" | sort -u); do
+		case "$cfg.$sec.$opt" in
+			mesh11sd.setup.portal_detect|\
+			mesh11sd.setup.auto_config|\
+			mesh11sd.setup.mesh_leechmode_enable|\
+			mesh11sd.setup.watchdog_nonvolatile_log|\
+			mesh11sd.setup.move_ethernet_to_vxlan_bridge|\
+			mesh11sd.setup.mesh_phy_index|\
+			mesh11sd.setup.mesh_backhaul_led|\
+			mesh11sd.setup.log_mountpoint|\
+			mesh11sd.mesh_params.mesh_hwmp_rootmode|\
+			mesh11sd.mesh_params.mesh_gate_announcements|\
+			mesh11sd.mesh_params.mesh_connected_to_as|\
+			mesh11sd.mesh_params.mesh_connected_to_gate) continue ;;
+		esac
 		val="$(uci -q get "$cfg.$sec.$opt")"
 		[ -n "$val" ] || continue
 		val="$(printf '%s' "$val" | sed "s/'/'\\\\''/g")"
@@ -155,7 +169,12 @@ cmd_deploy() {
 		2)
 			push_config_section mesh11sd setup
 			push_config_section mesh11sd mesh_params
-			cmds="${cmds}uci commit mesh11sd; "
+			cmds="${cmds}uci set mesh11sd.setup.portal_detect='1'; "
+			cmds="${cmds}uci set mesh11sd.setup.auto_config='1'; "
+			cmds="${cmds}uci set mesh11sd.setup.mesh_leechmode_enable='0'; "
+			cmds="${cmds}uci set mesh11sd.setup.watchdog_nonvolatile_log='0'; "
+			cmds="${cmds}uci set mesh11sd.setup.move_ethernet_to_vxlan_bridge='0'; "
+			cmds="${cmds}uci -q del mesh11sd.mesh_params.mesh_hwmp_rootmode; "
 			;;
 		1) ;;
 		*)

@@ -552,7 +552,6 @@ start() {
 		/etc/init.d/system reload
 	}
 
-	[ "$band_mode" = "2" ] || do_services
 	if [ "$band_mode" = "2" ]; then
 		if [ -n "$old_topo_hash" ] && [ "$topo_hash" != "$old_topo_hash" ]; then
 			/etc/init.d/mesh11sd stop 2>/dev/null || true
@@ -576,6 +575,7 @@ start() {
 			apply_luci_hijack
 		fi
 	else
+		do_services
 		do_wireless
 		do_batadv   && network_changed=1
 		do_network  && network_changed=1
