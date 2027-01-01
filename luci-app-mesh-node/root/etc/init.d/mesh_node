@@ -329,7 +329,7 @@ do_services() {
 }
 
 do_mesh11sd() {
-	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd.setup)")
+	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd.setup):$luci_hijack")
 	[ "$m11_hash" = "$old_m11_hash" ] && return 1
 	uci -q set mesh_node.main.old_m11_hash="$m11_hash"
 	return 0
@@ -367,6 +367,16 @@ exit_mesh11sd() {
 	sync; reboot
 }
 
+apply_luci_hijack() {
+	if [ "$luci_hijack" = "1" ]; then
+		sed -i '/is_luci_cgi/d' /usr/sbin/mesh11sd
+	else
+		grep -q 'is_luci_cgi' /usr/sbin/mesh11sd ||
+			sed -i '/^replace_luci_cgi() {/a\\treturn 0 # is_luci_cgi' /usr/sbin/mesh11sd
+		[ -f /www/cgi-bin/luci.original ] && cp /www/cgi-bin/luci.original /www/cgi-bin/luci && chmod 755 /www/cgi-bin/luci
+	fi
+}
+
 enter_mesh11sd() {
 	local sec config svc
 	for config in mesh11sd wireless dhcp network firewall system; do
@@ -390,6 +400,7 @@ enter_mesh11sd() {
 	uci -q set mesh_node.main.old_band_mode='2'
 	uci -q commit mesh_node
 	/etc/init.d/mesh11sd enable 2>/dev/null
+	apply_luci_hijack
 	sync; reboot
 }
 
@@ -429,8 +440,8 @@ start() {
 	local auto_channel band_mode batadv_hardif batadv_proto \
 		  combo_mode enable_usteer enabled gateway hostname \
 		  key_2g key_5g key_6g lan_hash lan_ip lan_proto \
-		  log_level m11_enable mesh_hash mesh_id mesh_network \
-		  mesh_pass mesh_radio netmask old_band_mode \
+		  log_level luci_hijack m11_enable mesh_hash mesh_id \
+		  mesh_network mesh_pass mesh_radio netmask old_band_mode \
 		  old_batadv_hash old_hostname old_lan_hash old_lan_ip \
 		  old_m11_hash old_mesh_hash old_radio_hash \
 		  old_usteer_hash old_wan_hash pkg pppoe_pass \
@@ -533,13 +544,6 @@ start() {
 			uci commit dropbear
 		}
 		[ -x '/etc/init.d/dropbear' ] && /etc/init.d/dropbear restart
-	fi
-
-	if [ "$luci_hijack" = "1" ]; then
-		sed -i '/is_luci_cgi/d' /usr/sbin/mesh11sd
-	else
-		grep -q 'is_luci_cgi' /usr/sbin/mesh11sd ||
-			sed -i '/^replace_luci_cgi() {/a\\treturn 0 # is_luci_cgi' /usr/sbin/mesh11sd
 	fi
 
 	reconcile_service mesh11sd "$m11_desired"    "$mesh11sd_changed"
