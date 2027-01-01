@@ -74,6 +74,16 @@ function depMode(modes) {
 	});
 }
 
+function depAutoMode(modes) {
+	var conds = [];
+	['1', '2'].forEach(function (a) {
+		modes.forEach(function (mode) {
+			conds.push({ 'auto_config': a, 'portal_detect': mode });
+		});
+	});
+	return conds;
+}
+
 function depGate() {
 	return [{ 'mesh_gate_enable': '1' }, { 'mesh_gate_enable': '2' }];
 }
@@ -98,18 +108,14 @@ function depVtun(modes) {
 	});
 }
 
-function m11opt(s, widget, name, section, conditions = '', title, desc) {
-	var o = s.taboption('mesh11sd', widget, name, title, desc);
-	o.uciconfig = 'mesh11sd';
-	o.ucisection = section || 'setup';
-	o.ucioption = name;
+var m11tab = 'advanced';
+function m11opt(ss, widget, name, conditions = '', title, desc) {
+	var o = ss.isParams ? ss.option(widget, name, title, desc)
+		: ss.taboption(m11tab, widget, name, title, desc);
 	o.retain = true;
-
-	var base = { 'mesh_node.main.band_mode': '2' };
 	(Array.isArray(conditions) ? conditions : [conditions]).forEach(function (cond) {
-		o.depends(Object.assign({}, base, cond || {}));
+		if (cond) o.depends(cond);
 	});
-
 	return o;
 }
 
@@ -619,7 +625,9 @@ return view.extend({
 			_('When enabled network coding increases the WiFi throughput by combining multiple frames into a single frame, thus reducing the needed air time.'));
 		o.default = '1';
 
-		o = m11opt(s, form.DummyValue, '_m11_badge', '', '', _('mesh11sd Status'));
+		o = s.taboption('mesh11sd', form.DummyValue, '_m11_badge', _('mesh11sd Status'));
+		o.depends('band_mode', '2');
+		o.retain = true;
 		o.rawhtml = true;
 		o.cfgvalue = function () {
 			return E('div', { style: 'display:flex; gap:10px;' }, [
@@ -641,7 +649,29 @@ return view.extend({
 			]);
 		};
 
-		o = m11opt(s, form.Flag, 'enabled', '', '', _('Enable Daemon'));
+		o = s.taboption('mesh11sd', form.SectionValue, '_m11setup',
+			form.NamedSection, 'setup', null);
+		o.depends('band_mode', '2');
+		o.retain = true;
+		var ss = o.subsection;
+		ss.uciconfig = 'mesh11sd';
+		ss.anonymous = true;
+		ss.addremove = false;
+		ss.tab('basic', _('Basic'));
+		ss.tab('advanced', _('Advanced'));
+
+		o = s.taboption('mesh11sd', form.SectionValue, '_m11params',
+			form.NamedSection, 'mesh_params', null, _('Mesh Parameters'));
+		o.depends('band_mode', '2');
+		o.retain = true;
+		var ss2 = o.subsection;
+		ss2.uciconfig = 'mesh11sd';
+		ss2.anonymous = true;
+		ss2.addremove = false;
+		ss2.isParams = true;
+
+		m11tab = 'basic';
+		o = m11opt(ss, form.Flag, 'enabled', '', _('Enable Daemon'));
 		o.default = '0';
 		o.rmempty = false;
 		o.write = function (section_id, value) {
@@ -649,7 +679,8 @@ return view.extend({
 			return this.super('write', [section_id, value]);
 		};
 
-		o = m11opt(s, form.ListValue, 'debuglevel', null, '', _('Debug Level'));
+		m11tab = 'advanced';
+		o = m11opt(ss, form.ListValue, 'debuglevel', '', _('Debug Level'));
 		o.value('0', _('Silent'));
 		o.value('1', _('Notice'));
 		o.value('2', _('Info'));
@@ -657,13 +688,13 @@ return view.extend({
 		o.default = '3';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'checkinterval', null, '', _('Check Interval (s)'),
+		o = m11opt(ss, form.Value, 'checkinterval', '', _('Check Interval (s)'),
 			_('How often the daemon dynamically checks and updates the mesh configuration. Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10.'));
 		o.datatype = 'min(10)';
 		o.placeholder = '10';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'loop_interval_delta', null, '', _('Loop Interval Delta (s)'),
+		o = m11opt(ss, form.Value, 'loop_interval_delta', '', _('Loop Interval Delta (s)'),
 			_('Added to the check interval while a portal is answering, and on a portal node. ' +
 			  'Load of at least 0.5 per core adds one delta, at least 1.0 adds two. ' +
 			  'Set to 0 to keep every pass at the check interval. Default: 20.'));
@@ -671,14 +702,15 @@ return view.extend({
 		o.placeholder = '20';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'interface_timeout', null, '', _('Interface Timeout (s)'),
+		o = m11opt(ss, form.Value, 'interface_timeout', '', _('Interface Timeout (s)'),
 			_('Seconds to wait for a wireless interface to become ready. ' +
 			  'Minimum 10, smaller values are forced back to 10 by the daemon. Default: 10.'));
 		o.datatype = 'min(10)';
 		o.placeholder = '10';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'auto_config', null, '', _('Auto Config'),
+		m11tab = 'basic';
+		o = m11opt(ss, form.ListValue, 'auto_config', '', _('Auto Config'),
 			_('Automatically configure wireless interfaces for the mesh, no manual wireless config needed. ' +
 			  'When disabled, the daemon only monitors an existing mesh configuration.<br>' +
 			  '<b>Warning:</b> Incorrect manual mesh configuration can soft-brick the router.<br>' +
@@ -691,7 +723,7 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'auto_mesh_id', null, depAuto(), _('Mesh ID Seed'),
+		o = m11opt(ss, form.Value, 'auto_mesh_id', depAuto(), _('Mesh ID Seed'),
 			_('Hashed to generate the actual mesh network ID. No spaces. <b>Must match on all nodes.</b> Default: --__'));
 		o.placeholder = '--__';
 		o.optional = true;
@@ -701,7 +733,7 @@ return view.extend({
 			return true;
 		};
 
-		o = m11opt(s, form.Value, 'auto_mesh_key', null, depAuto(), _('Mesh Encryption Key Seed'),
+		o = m11opt(ss, form.Value, 'auto_mesh_key', depAuto(), _('Mesh Encryption Key Seed'),
 			_('SHA256-hashed to produce the mesh encryption key. No spaces. <b>Must match on all nodes.</b>'));
 		o.password = true;
 		o.optional = true;
@@ -711,7 +743,7 @@ return view.extend({
 			return true;
 		};
 
-		o = m11opt(s, form.ListValue, 'auto_mesh_band', null, depAuto(), _('Mesh Band'),
+		o = m11opt(ss, form.ListValue, 'auto_mesh_band', depAuto(), _('Mesh Band'),
 			_('Wireless band used for the mesh backhaul. <b>Must match on all nodes.</b> ' +
 			  'Peer and gate nodes track the portal channel regardless of this setting.'));
 		if (info.bands.indexOf('2g') >= 0) {
@@ -730,31 +762,31 @@ return view.extend({
 		o.default = info.bands.indexOf('2g') >= 0 ? '2g40' : info.bands[0];
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_phy_index', null, depAuto(), _('Force Radio Index'),
+		o = m11opt(ss, form.Value, 'mesh_phy_index', depAuto(), _('Force Radio Index'),
 			_('Leave empty for auto-selection. Only needed on devices with multiple radios on the same band (e.g. enter 2 to force phy2).'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'mesh_multi_interfaces', null, depAuto(), _('Multiple Mesh Interfaces'),
+		o = m11opt(ss, form.ListValue, 'mesh_multi_interfaces', depAuto(), _('Multiple Mesh Interfaces'),
 			_('Allow more than one mesh interface to be brought up, e.g. on more than one radio. Default: disabled.'));
 		o.value('disabled', _('Disabled'));
 		o.value('enabled', _('Enabled'));
 		o.default = 'disabled';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'auto_mesh_network', null, '', _('Mesh Firewall Zone'),
+		o = m11opt(ss, form.Value, 'auto_mesh_network', '', _('Mesh Firewall Zone'),
 			_('Firewall zone used for the mesh, e.g. lan or guest. The zone must exist in the firewall config, otherwise lan is used. ' +
 			  'In CPE mode the mesh is forced to the wan zone. May differ per node. Default: lan.'));
 		o.placeholder = 'lan';
 		o.optional = true;
 		o.validate = function (section_id, value) {
-			var portal = s.formvalue(section_id, 'portal_detect');
+			var portal = ss.formvalue('setup', 'portal_detect');
 			if (portal !== '3' && (value === 'wan' || value === 'wan6'))
 				return _('The wan and wan6 zones are not valid for the mesh network except in CPE mode.');
 			return true;
 		};
 
-		o = m11opt(s, form.Value, 'country', null, depAuto(), _('Country Code'),
+		o = m11opt(ss, form.Value, 'country', depAuto(), _('Country Code'),
 			_('Overrides the country code in the wireless config (e.g. CN, US, DE). Defaults to DFS-ETSI if not set.'));
 		o.datatype = 'maxlength(2)';
 		o.optional = true;
@@ -764,7 +796,7 @@ return view.extend({
 			return true;
 		};
 
-		o = m11opt(s, form.Value, 'mesh_basename', null, '', _('Mesh Interface Base Name'),
+		o = m11opt(ss, form.Value, 'mesh_basename', depAuto(), _('Mesh Interface Base Name'),
 			_('The first 4 alphanumeric characters are used to build the interface name m-&lt;name&gt;-0. ' +
 			  'Default: 11s, giving m-11s-0.'));
 		o.placeholder = '11s';
@@ -776,7 +808,7 @@ return view.extend({
 			return true;
 		};
 
-		o = m11opt(s, form.RichListValue, 'portal_detect', null, '', _('Node Mode'),
+		o = m11opt(ss, form.RichListValue, 'portal_detect', '', _('Node Mode'),
 			_('Select the operating mode for this node in the mesh network'));
 		o.value('1', _('Auto Detect (Recommended)'),
 			_('Automatically detects WAN status:<br/>• WAN available = MRP (Routed Portal)<br/>• No WAN = MPE (Mesh Peer)'));
@@ -791,7 +823,7 @@ return view.extend({
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'portal_detect_threshold', null, depMode(['1', '3', '5']),
+		o = m11opt(ss, form.Value, 'portal_detect_threshold', depMode(['1', '3', '5']),
 			_('Portal Detect Watchdog'),
 			_('Number of check intervals a peer node can fail to detect the portal before the watchdog ' +
 			  'takes recovery action and eventually reboots the node. 0 = disabled. Default: 5.'));
@@ -799,7 +831,7 @@ return view.extend({
 		o.placeholder = '5';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'portal_channel', null, depAuto(), _('Portal Channel (2.4 GHz only)'),
+		o = m11opt(ss, form.ListValue, 'portal_channel', depAuto(), _('Portal Channel (2.4 GHz only)'),
 			_('Peer nodes automatically track the portal channel regardless of the mesh band.'));
 		o.value('default', _('Use channel from wireless config'));
 		o.value('auto', _('Auto select'));
@@ -807,7 +839,7 @@ return view.extend({
 			o.value(String(ch), _('Channel ') + ch);
 		o.default = 'default';
 
-		o = m11opt(s, form.Value, 'channel_tracking_checkinterval', null, depMode(['1', '3', '5']),
+		o = m11opt(ss, form.Value, 'channel_tracking_checkinterval', depMode(['1', '3', '5']),
 			_('Channel Tracking Start Interval (s)'),
 			_('Minimum interval after which channel tracking begins on peer nodes. ' +
 			  'Leave empty for the automatic value: check interval × 8 / 3 (26 s at the default check interval).'));
@@ -815,21 +847,21 @@ return view.extend({
 		o.placeholder = _('auto');
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'portal_use_default_ipv4', null, depMode(['0', '1']),
+		o = m11opt(ss, form.Flag, 'portal_use_default_ipv4', depMode(['0', '1', '3']),
 			_('Use Default IPv4 Address'),
 			_('When enabled, the portal node uses the IPv4 address from /etc/config/network. ' +
 			  'When disabled, the subnet is auto-calculated from the label MAC address.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_metric_threshold', null, depMode(['1', '3', '5']),
+		o = m11opt(ss, form.Value, 'mesh_metric_threshold', depMode(['1', '3', '5']),
 			_('Portal Selection Hysteresis'),
 			_('A candidate portal must beat the current portal by at least this airtime metric delta. Default: 50.'));
 		o.datatype = 'uinteger';
 		o.placeholder = '50';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'cpe_mode', null, depMode(['3']), _('CPE IPv6 Mode'),
+		o = m11opt(ss, form.ListValue, 'cpe_mode', depAutoMode(['3']), _('CPE IPv6 Mode'),
 			_('Applies only when Node Mode is CPE (3).'));
 		o.value('nat66', _('NAT66 (default, compatible with Android)'));
 		o.value('prefix_delegation', _('Prefix Delegation'));
@@ -837,7 +869,7 @@ return view.extend({
 		o.default = 'nat66';
 		o.rmempty = false;
 
-		o = m11opt(s, form.ListValue, 'mesh_gate_enable', null, '', _('AP Gate'),
+		o = m11opt(ss, form.ListValue, 'mesh_gate_enable', '', _('AP Gate'),
 			_('Controls whether this node creates a Wi-Fi access point (SSID).'));
 		o.value('0', _('Disabled'));
 		o.value('1', _('Enabled on all radios'));
@@ -845,18 +877,18 @@ return view.extend({
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_gate_base_ssid', null, depGate(), _('AP SSID'),
+		o = m11opt(ss, form.Value, 'mesh_gate_base_ssid', depGate(), _('AP SSID'),
 			_('Base SSID for the access point. Spaces are removed, truncated to 22 chars with suffix enabled, 30 without. ' +
 			  'Leave empty to use MeshGate if the wireless config still has the default OpenWrt SSID.'));
 		o.datatype = 'maxlength(30)';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'ssid_suffix_enable', null, depGate(), _('SSID Suffix'),
+		o = m11opt(ss, form.Flag, 'ssid_suffix_enable', depGate().concat([{ 'vtun_enable': '1' }]), _('SSID Suffix'),
 			_('Append the last 4 digits of the mesh interface MAC to the SSID to distinguish nodes.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.RichListValue, 'mesh_gate_encryption', null, depGate(), _('AP Encryption'));
+		o = m11opt(ss, form.RichListValue, 'mesh_gate_encryption', depGate(), _('AP Encryption'));
 		o.value('0', _('None / OWE transition'));
 		o.value('1', _('SAE (WPA3)'));
 		o.value('2', _('SAE-Mixed (WPA2+WPA3)'));
@@ -865,19 +897,20 @@ return view.extend({
 		o.default = '4';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_gate_key', null, depGateKey('mesh_gate_encryption'), _('AP Password'),
+		o = m11opt(ss, form.Value, 'mesh_gate_key', depGateKey('mesh_gate_encryption'), _('AP Password'),
 			_('Minimum 8 characters. Ignored for None and OWE encryption.'));
 		o.password = true;
 		o.datatype = 'minlength(8)';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'mesh_path_cost', null, '', _('Mesh Interface Cost'),
+		m11tab = 'advanced';
+		o = m11opt(ss, form.Value, 'mesh_path_cost', '', _('Mesh Interface Cost'),
 			_('Interface cost of the mesh network. Range 0–65534, 0 disables path cost setting. Default: 65525.'));
 		o.datatype = 'range(0,65534)';
 		o.placeholder = '65525';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'mesh_node_mobility_level', null, '', _('Node Mobility Level'),
+		o = m11opt(ss, form.ListValue, 'mesh_node_mobility_level', '', _('Node Mobility Level'),
 			_('Higher levels support faster relative movement between nodes at the cost of more backhaul overhead. Default: 2.'));
 		o.value('0', _('Stationary (not recommended)'));
 		o.value('1', _('HWMP RTS, AQL, rapid path convergence'));
@@ -889,13 +922,13 @@ return view.extend({
 		o.default = '2';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'mesh_path_stabilisation', null, '', _('Path Stabilisation'),
+		o = m11opt(ss, form.Flag, 'mesh_path_stabilisation', '', _('Path Stabilisation'),
 			_('Prevents path flapping caused by multipath signal-strength jitter. ' +
 			  'Usually not needed when the mobility level is above 0. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'reactive_path_stabilisation_threshold', null, '',
+		o = m11opt(ss, form.Value, 'reactive_path_stabilisation_threshold', '',
 			_('Reactive Path Stabilisation Threshold'),
 			_('Number of check intervals an unstable neighbour path must persist before path stabilisation activates. ' +
 			  'Default: 5.'));
@@ -903,12 +936,12 @@ return view.extend({
 		o.placeholder = '5';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'mesh_mac_forced_forwarding', null, '', _('MAC Forced Forwarding'),
+		o = m11opt(ss, form.Flag, 'mesh_mac_forced_forwarding', '', _('MAC Forced Forwarding'),
 			_('Enable MAC forced forwarding on the mesh interface. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'gateway_proxy_arp', null, '', _('Gateway Proxy ARP'),
+		o = m11opt(ss, form.Flag, 'gateway_proxy_arp', '', _('Gateway Proxy ARP'),
 			_('Enable proxy ARP on the gateway bridge interface. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
@@ -920,7 +953,7 @@ return view.extend({
 				leechConds.push({ 'mesh_node_mobility_level': '0', 'mesh_gate_enable': gate, 'portal_detect': mode });
 			});
 		});
-		o = m11opt(s, form.Flag, 'mesh_leechmode_enable', null, leechConds, _('Leech Mode'),
+		o = m11opt(ss, form.Flag, 'mesh_leechmode_enable', leechConds, _('Leech Mode'),
 			_('Node acts as AP only: uses mesh backhaul but does not contribute to routing or forwarding. ' +
 			  'Useful when the node is within range of 2+ peer nodes to avoid unstable multi-hop paths. ' +
 			  'Valid only with mobility level 0, AP gate enabled and not on a portal node; in Auto Detect mode it has no effect ' +
@@ -928,19 +961,19 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'txpower', null, '', _('TX Power (dBm)'),
+		o = m11opt(ss, form.Value, 'txpower', '', _('TX Power (dBm)'),
 			_('Transmit power for the mesh radio. Values outside the regulatory domain are ignored. ' +
 			  'Leave empty for driver/wireless default.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'use_default_beacon_interval', null, '', _('Force Beacon Interval 100'),
+		o = m11opt(ss, form.Flag, 'use_default_beacon_interval', '', _('Force Beacon Interval 100'),
 			_('Force beacon interval 100 on the mesh radio instead of deriving it from the mobility level. ' +
 			  'Some drivers fail if the beacon interval is changed. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_dtim_period', null, '', _('Mesh DTIM Period'),
+		o = m11opt(ss, form.Value, 'mesh_dtim_period', '', _('Mesh DTIM Period'),
 			_('DTIM period in beacon intervals for the mesh interface. ' +
 			  'Normally derived dynamically from the mobility level; ' +
 			  'some drivers ignore this. Default: 2.'));
@@ -948,33 +981,36 @@ return view.extend({
 		o.placeholder = '2';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'swconfig_mac_skip', null, '', _('Skip swconfig MAC Walk'),
+		o = m11opt(ss, form.Flag, 'swconfig_mac_skip', '', _('Skip swconfig MAC Walk'),
 			_('On swconfig targets, leave bridge and port MAC addresses unchanged. ' +
 			  'DSA and switchless boards do not use this option. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'vtun_enable', null, '', _('Enable VXLAN Tunnel'),
+		o = m11opt(ss, form.Flag, 'vtun_enable', '', _('Enable VXLAN Tunnel'),
 			_('Point-to-multipoint VXLAN tunnel between the portal and all compatible peers. ' +
 			  'Requires <b>ip-full</b> and <b>vxlan</b> packages; ignored otherwise. ' +
-			  'Enabled by default when those packages are installed.'));
+			  'Enabled by default, except in CPE mode where it is disabled by default.'));
+		o.defaults = {
+			'0': [{ portal_detect: '3' }],
+			'1': [{ portal_detect: /(0|1|4|5)/ }]
+		};
 		o.default = '1';
-		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'tun_id', null, depVtun(), _('Tunnel ID'),
+		o = m11opt(ss, form.Value, 'tun_id', depVtun(), _('Tunnel ID'),
 			_('VXLAN tunnel identifier. Decimal, range 1–16777216 (24-bit). Default: 69.'));
 		o.datatype = 'range(1,16777216)';
 		o.placeholder = '69';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'vtun_ip', null, depVtun(['0', '1', '3', '4']),
+		o = m11opt(ss, form.Value, 'vtun_ip', depVtun(['0', '1']),
 			_('VXLAN Tunnel IPv4 Gateway'),
 			_('IPv4 gateway address for the vxlan tunnel bridge. ' +
 			  'Active only when this node becomes a portal (mode 0 or 1). Default: auto-generated.'));
 		o.datatype = 'ip4addr';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'vtun_mask', null, depVtun(['0', '1']),
+		o = m11opt(ss, form.Value, 'vtun_mask', depVtun(['0', '1']),
 			_('VXLAN Tunnel Subnet Mask'),
 			_('IPv4 subnet mask for the vxlan tunnel bridge. ' +
 			  'Active only when this node becomes a portal (mode 0 or 1). Default: 255.255.255.0.'));
@@ -982,19 +1018,19 @@ return view.extend({
 		o.placeholder = '255.255.255.0';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'vtun_path_cost', null, depVtun(), _('VXLAN Interface Cost'),
+		o = m11opt(ss, form.Value, 'vtun_path_cost', depVtun(), _('VXLAN Interface Cost'),
 			_('Interface cost of the vxlan tunnel network. Range 0–65534, 0 disables path cost setting. Default: 65525.'));
 		o.datatype = 'range(0,65534)';
 		o.placeholder = '65525';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'vtun_base_ssid', null, depVtun(), _('VXLAN AP SSID'),
+		o = m11opt(ss, form.Value, 'vtun_base_ssid', depVtun(), _('VXLAN AP SSID'),
 			_('Base SSID for the AP attached to the vxlan tunnel. Spaces are removed, truncated to 22 chars with suffix, 30 without. Default: VTunnel.'));
 		o.datatype = 'maxlength(30)';
 		o.placeholder = 'VTunnel';
 		o.optional = true;
 
-		o = m11opt(s, form.RichListValue, 'vtun_gate_encryption', null, depVtun(), _('VXLAN AP Encryption'),
+		o = m11opt(ss, form.RichListValue, 'vtun_gate_encryption', depVtun(), _('VXLAN AP Encryption'),
 			_('Encryption for the AP attached to the vxlan tunnel.'));
 		o.value('0', _('None / OWE transition'));
 		o.value('1', _('SAE (WPA3)'));
@@ -1008,78 +1044,91 @@ return view.extend({
 		['1', '2', '3'].forEach(function (enc) {
 			vtunKeyConds.push({ 'vtun_enable': '1', 'vtun_gate_encryption': enc });
 		});
-		o = m11opt(s, form.Value, 'vtun_gate_key', null, vtunKeyConds, _('VXLAN AP Password'),
+		o = m11opt(ss, form.Value, 'vtun_gate_key', vtunKeyConds, _('VXLAN AP Password'),
 			_('Encryption key for the vxlan-attached AP. Minimum 8 characters.'));
 		o.datatype = 'minlength(8)';
 		o.password = true;
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'vtun_isolate', null, depVtun(), _('Isolate VXLAN Clients'),
+		o = m11opt(ss, form.Flag, 'vtun_isolate', depVtun(), _('Isolate VXLAN Clients'),
 			_('Block forwarding between the mesh/lan zone and the vxlan zone. ' +
 			  'VXLAN clients can then only reach the portal uplink, not the mesh LAN. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'move_ethernet_to_vxlan_bridge', null, depVtun(['0', '1', '4', '5']),
+		o = m11opt(ss, form.Flag, 'move_ethernet_to_vxlan_bridge', depVtun(['0', '1', '4', '5']),
 			_('Move LAN Ethernet Ports to VXLAN Bridge'),
 			_('Move physical LAN ethernet ports onto the vxlan trunk bridge. ' +
 			  'Not used in CPE mode. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'reboot_on_error', null, '', _('Reboot on Error'),
+		o = m11opt(ss, form.Flag, 'reboot_on_error', '', _('Reboot on Error'),
 			_('Reboot the node when the watchdog detects IPv4 communication failure with the portal. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'stop_on_error', null, '', _('Stop on Error (overrides Reboot on Error)'),
+		o = m11opt(ss, form.Flag, 'stop_on_error', '', _('Stop on Error (overrides Reboot on Error)'),
 			_('When the watchdog detects a portal communication failure, the daemon goes idle instead of rebooting. ' +
 			  'Useful for nodes without a reset button. Takes priority over Reboot on Error.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'watchdog_nonvolatile_log', null, '', _('Watchdog Non-volatile Log (debug only)'),
+		o = m11opt(ss, form.Flag, 'watchdog_nonvolatile_log', '', _('Watchdog Non-volatile Log (debug only)'),
 			_('<b>Warning:</b> Writes watchdog actions to non-volatile storage (/mesh11sd_log/mesh11sd.log). ' +
 			  'Leaving this enabled long-term may cause irreparable flash wear and consume storage. ' +
 			  '<b>Disable immediately after debugging.</b>'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'apmond_enable', null, '', _('Enable AP Monitor (apmond)'),
+		m11tab = 'basic';
+		o = m11opt(ss, form.Flag, 'apmond_enable', '', _('Enable AP Monitor (apmond)'),
 			_('Collects AP interface data from this node and sends it to the portal. ' +
 			  'Requires uhttpd and px5g-mbedtls (or luci-ssl) packages. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'apmond_cgi_dir', null, [
-			{ 'apmond_enable': '1', 'auto_config': '0' },
-			{ 'apmond_enable': '1', 'portal_detect': '0' },
-			{ 'apmond_enable': '1', 'portal_detect': '1' },
-			{ 'apmond_enable': '1', 'portal_detect': '4' }
-		], _('apmond CGI Directory'),
+		o = m11opt(ss, form.Flag, 'luci_hijack', depAuto(), _('LuCI Hijack'),
+			_('Allow mesh11sd to replace the LuCI CGI with its own portal page. ' +
+			  'Disable to keep the original LuCI interface. Default: disabled.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.cfgvalue = function () {
+			return uci.get('mesh_node', 'main', 'luci_hijack') || '0';
+		};
+		o.write = function (section_id, value) {
+			uci.set('mesh_node', 'main', 'luci_hijack', value);
+		};
+		o.remove = function () {
+			uci.unset('mesh_node', 'main', 'luci_hijack');
+		};
+
+		m11tab = 'advanced';
+		o = m11opt(ss, form.Value, 'apmond_cgi_dir', depMode(['0', '1', '4']),
+			_('apmond CGI Directory'),
 			_('Path for apmond CGI scripts when this node becomes a portal. Default: /www/cgi-bin.'));
 		o.placeholder = '/www/cgi-bin';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'apmon_verbose_debug_enable', null,
+		o = m11opt(ss, form.Flag, 'apmon_verbose_debug_enable',
 			[{ 'apmond_enable': '1' }], _('apmon Verbose Debug Log'),
 			_('Enable verbose apmon debug logging, readable with the mesh11sd read_log command. Default: disabled.'));
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'log_mountpoint', null, '', _('Log Mountpoint'),
+		o = m11opt(ss, form.Value, 'log_mountpoint', '', _('Log Mountpoint'),
 			_('Storage mountpoint for the mesh11sd logging system; a mesh11sd subdirectory is created there. ' +
 			  'Do not use system flash, it will cause premature flash failure. Default: /tmp.'));
 		o.placeholder = '/tmp';
 		o.optional = true;
 
-		o = m11opt(s, form.Value, 'max_log_entries', null, '', _('Max Log Entries'),
+		o = m11opt(ss, form.Value, 'max_log_entries', '', _('Max Log Entries'),
 			_('Number of rolling log entries kept, shown by the read_log command. Default: 500.'));
 		o.datatype = 'uinteger';
 		o.placeholder = '500';
 		o.optional = true;
 
-		o = m11opt(s, form.ListValue, 'odhcpd_log_level', null, '', _('odhcpd Log Level'),
+		o = m11opt(ss, form.ListValue, 'odhcpd_log_level', '', _('odhcpd Log Level'),
 			_('Log level for monitoring IPv6 DHCP/RA. Default: Error.'));
 		o.value('0', _('Emergency'));
 		o.value('1', _('Alert'));
@@ -1092,7 +1141,7 @@ return view.extend({
 		o.default = '3';
 		o.rmempty = false;
 
-		o = m11opt(s, form.ListValue, 'wpad_debuglevel', null, '', _('wpad Debug Level'),
+		o = m11opt(ss, form.ListValue, 'wpad_debuglevel', '', _('wpad Debug Level'),
 			_('wpa_supplicant verbosity via the wpad init script. Default: Warning.'));
 		o.value('0', _('Quiet'));
 		o.value('1', _('Error'));
@@ -1103,73 +1152,73 @@ return view.extend({
 		o.default = '2';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_backhaul_led', null, '', _('Mesh Backhaul LED'),
+		o = m11opt(ss, form.Value, 'mesh_backhaul_led', '', _('Mesh Backhaul LED'),
 			_('LED is solid when the mesh interface is up; switches to Linux heartbeat when peers are connected. ' +
 			  'Set to <b>none</b> to disable, or enter an LED name from /sys/class/leds/ (e.g. blue:run). ' +
 			  'Default: auto (uses power/system LED).'));
 		o.placeholder = 'auto';
 		o.optional = true;
 
-		o = m11opt(s, form.Flag, 'manage_opennds_startup', null, '', _('Manage openNDS Startup'),
+		o = m11opt(ss, form.Flag, 'manage_opennds_startup', '', _('Manage openNDS Startup'),
 			_('If openNDS is installed, mesh11sd manages its startup and synchronises nft rulesets. ' +
 			  'Disabling may cause crash loops because the openNDS gateway interface may not be ready in time. ' +
 			  'Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'connect_show_all', null, '', _('Connect: Show All Nodes'),
+		o = m11opt(ss, form.Flag, 'connect_show_all', '', _('Connect: Show All Nodes'),
 			_('When listing nodes with mesh11sd connect, also include reachable island meshes. ' +
 			  'When disabled, only nodes in this contiguous mesh are listed. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'mesh_fwding', 'mesh_params', '', _('Mesh Forwarding'),
+		o = m11opt(ss2, form.Flag, 'mesh_fwding', '', _('Mesh Forwarding'),
 			_('Forward traffic for other mesh nodes. Forced off in Leech Mode. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Flag, 'mesh_gate_announcements', 'mesh_params', '', _('Gate Announcements'),
+		o = m11opt(ss2, form.Flag, 'mesh_gate_announcements', '', _('Gate Announcements'),
 			_('Announce this node as a mesh gate. Forced off when AP gate is disabled or in Leech Mode. Default: enabled.'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_rssi_threshold', 'mesh_params', '', _('RSSI Threshold (dBm)'),
+		o = m11opt(ss2, form.Value, 'mesh_rssi_threshold', '', _('RSSI Threshold (dBm)'),
 			_('Minimum signal strength required to establish a peer link. Range: -100 to 0. Default: -63.'));
 		o.datatype = 'range(-100,0)';
 		o.optional = true;
 		o.placeholder = '-63';
 
-		o = m11opt(s, form.Value, 'mesh_max_peer_links', 'mesh_params', '', _('Max Peer Links'),
+		o = m11opt(ss2, form.Value, 'mesh_max_peer_links', '', _('Max Peer Links'),
 			_('Maximum number of peer links allowed per node. Default: 16.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '16';
 
-		o = m11opt(s, form.Value, 'mesh_retry_timeout', 'mesh_params', '', _('Retry Timeout (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_retry_timeout', '', _('Retry Timeout (ms)'),
 			_('HWMP path request retry timeout. Default: 255.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '255';
 
-		o = m11opt(s, form.Value, 'mesh_confirm_timeout', 'mesh_params', '', _('Confirm Timeout (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_confirm_timeout', '', _('Confirm Timeout (ms)'),
 			_('HWMP path confirmation timeout. Default: 255.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '255';
 
-		o = m11opt(s, form.Value, 'mesh_holding_timeout', 'mesh_params', '', _('Holding Timeout (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_holding_timeout', '', _('Holding Timeout (ms)'),
 			_('HWMP path holding timeout. Default: 255.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '255';
 
-		o = m11opt(s, form.Value, 'mesh_plink_timeout', 'mesh_params', '', _('Peer Link Timeout (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_plink_timeout', '', _('Peer Link Timeout (ms)'),
 			_('Peer link inactivity timeout. Default: 500.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '500';
 
-		o = m11opt(s, form.ListValue, 'mesh_hwmp_rootmode', 'mesh_params', '', _('HWMP Root Mode'),
+		o = m11opt(ss2, form.ListValue, 'mesh_hwmp_rootmode', '', _('HWMP Root Mode'),
 			_('Proactive path announcement mode. Default: disabled.'));
 		o.value('0', _('Disabled'));
 		o.value('1', _('Proactive RANN, no reply'));
@@ -1179,13 +1228,13 @@ return view.extend({
 		o.default = '0';
 		o.rmempty = false;
 
-		o = m11opt(s, form.Value, 'mesh_hwmp_root_interval', 'mesh_params', '', _('HWMP Root Interval (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_hwmp_root_interval', '', _('HWMP Root Interval (ms)'),
 			_('Interval between proactive path announcements. Default: 5000.'));
 		o.datatype = 'uinteger';
 		o.optional = true;
 		o.placeholder = '5000';
 
-		o = m11opt(s, form.Value, 'mesh_hwmp_active_path_to_root_timeout', 'mesh_params', '', _('HWMP Path to Root Timeout (ms)'),
+		o = m11opt(ss2, form.Value, 'mesh_hwmp_active_path_to_root_timeout', '', _('HWMP Path to Root Timeout (ms)'),
 			_('Active path to root timeout. Default: 6000.'));
 		o.datatype = 'uinteger';
 		o.optional = true;

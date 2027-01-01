@@ -481,6 +481,7 @@ start() {
 	config_get_bool enabled       main enabled       0
 	config_get_bool m11_enable    main m11_enable    0
 	config_get_bool use_batadv    main use_batadv    0
+	config_get_bool luci_hijack   main luci_hijack   0
 
 	[ "$enabled" = 1 ] || return 0
 	cleanup_ap_temp
@@ -532,6 +533,13 @@ start() {
 			uci commit dropbear
 		}
 		[ -x '/etc/init.d/dropbear' ] && /etc/init.d/dropbear restart
+	fi
+
+	if [ "$luci_hijack" = "1" ]; then
+		sed -i '/is_luci_cgi/d' /usr/sbin/mesh11sd
+	else
+		grep -q 'is_luci_cgi' /usr/sbin/mesh11sd ||
+			sed -i '/^replace_luci_cgi() {/a\\treturn 0 # is_luci_cgi' /usr/sbin/mesh11sd
 	fi
 
 	reconcile_service mesh11sd "$m11_desired"    "$mesh11sd_changed"

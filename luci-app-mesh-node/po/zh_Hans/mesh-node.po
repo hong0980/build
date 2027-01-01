@@ -911,6 +911,21 @@ msgstr "apmond CGI 目录"
 msgid "Path for apmond CGI scripts when this node becomes a portal. Default: /www/cgi-bin."
 msgstr "本节点成为门户时 apmond CGI 脚本的存放路径。默认：/www/cgi-bin。"
 
+msgid "LuCI Hijack"
+msgstr "LuCI 劫持"
+
+msgid "Basic"
+msgstr "基本"
+
+msgid "Advanced"
+msgstr "高级"
+
+msgid "Mesh Parameters"
+msgstr "Mesh 参数"
+
+msgid "Allow mesh11sd to replace the LuCI CGI with its own portal page. Disable to keep the original LuCI interface. Default: disabled."
+msgstr "允许 mesh11sd 用自己的门户页面替换 LuCI CGI。禁用则保留原始 LuCI 界面。默认：禁用。"
+
 msgid "apmon Verbose Debug Log"
 msgstr "apmon 详细调试日志"
 
