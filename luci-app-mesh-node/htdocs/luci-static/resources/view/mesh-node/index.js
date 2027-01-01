@@ -651,6 +651,11 @@ return view.extend({
 
 		o = s.taboption('mesh11sd', form.SectionValue, '_m11setup', form.NamedSection, 'setup', null);
 		o.depends('band_mode', '2');
+		o.parse = function (section_id) {
+			if (s.formvalue('main', 'band_mode') !== '2')
+				return true;
+			return this.super('parse', [section_id]);
+		};
 		o.retain = true;
 		var ss = o.subsection;
 		ss.uciconfig = 'mesh11sd';
@@ -662,6 +667,11 @@ return view.extend({
 		o = s.taboption('mesh11sd', form.SectionValue, '_m11params', form.NamedSection, 'mesh_params', null, _('Mesh Parameters'));
 		o.depends('band_mode', '2');
 		o.retain = true;
+		o.parse = function (section_id) {
+			if (s.formvalue('main', 'band_mode') !== '2')
+				return true;
+			return this.super('parse', [section_id]);
+		};
 		var ss2 = o.subsection;
 		ss2.uciconfig = 'mesh11sd';
 		ss2.anonymous = true;
@@ -672,10 +682,14 @@ return view.extend({
 		o = m11opt(ss, form.Flag, 'enabled', '', _('Enable Daemon'));
 		o.default = '0';
 		o.rmempty = false;
+		o.cfgvalue = function (section_id) {
+			return uci.get('mesh_node', 'main', 'm11_enable') || '0';
+		};
 		o.write = function (section_id, value) {
 			uci.set('mesh_node', 'main', 'm11_enable', value);
 			return this.super('write', [section_id, value]);
 		};
+		o.remove = function (section_id) {};
 
 		m11tab = 'advanced';
 		o = m11opt(ss, form.ListValue, 'debuglevel', '', _('Debug Level'));
@@ -826,6 +840,7 @@ return view.extend({
 			_('Number of check intervals a peer node can fail to detect the portal before the watchdog ' +
 			  'takes recovery action and eventually reboots the node. 0 = disabled. Default: 5.'));
 		o.datatype = 'uinteger';
+		o.default = '5';
 		o.placeholder = '5';
 		o.optional = true;
 
@@ -849,7 +864,7 @@ return view.extend({
 			_('Use Default IPv4 Address'),
 			_('When enabled, the portal node uses the IPv4 address from /etc/config/network. ' +
 			  'When disabled, the subnet is auto-calculated from the label MAC address.'));
-		o.default = '0';
+		o.default = '1';
 		o.rmempty = false;
 
 		o = m11opt(ss, form.Value, 'mesh_metric_threshold', depMode(['1', '3', '5']),
@@ -1083,7 +1098,7 @@ return view.extend({
 		o = m11opt(ss, form.Flag, 'apmond_enable', '', _('Enable AP Monitor (apmond)'),
 			_('Collects AP interface data from this node and sends it to the portal. ' +
 			  'Requires uhttpd and px5g-mbedtls (or luci-ssl) packages. Default: enabled.'));
-		o.default = '1';
+		o.default = '0';
 		o.rmempty = false;
 
 		o = m11opt(ss, form.Flag, 'luci_hijack', depAuto(), _('LuCI Hijack'),
@@ -1439,19 +1454,15 @@ return view.extend({
 				migrate(oldHardif, hardif, { proto: 'batadv_hardif', mtu: '2304', multipath: 'off' });
 				if (proto && hardif) uci.set('network', hardif, 'master', proto);
 			}
-
 			return origParse();
 		};
-		this.map = m;
+		this.opt = s;
 		return m.render();
 	},
 
 	handleSaveApply: function(ev, mode) {
-		var map = this.map;
-		var val = function(name) {
-			var opts = map && map.lookupOption(name, 'main');
-			return (opts && opts[0]) ? opts[0].formvalue('main') : '';
-		};
+		var opt = this.opt;
+		var val = function(name) { return opt.formvalue(name); };
 		var is_band_mode = val('band_mode') === '0';
 		var newIp = val('lan_proto') === 'static' ? val('lan_ip') : '';
 		var ipChanged = !!(newIp && newIp !== window.location.hostname);

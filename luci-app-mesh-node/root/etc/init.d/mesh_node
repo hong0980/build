@@ -50,9 +50,8 @@ restore() {
 
 	uci -q set usteer.@usteer[0].enabled='0'
 	uci -q commit usteer
-	uci -q set mesh11sd.setup.enabled='0'
-	uci -q set mesh11sd.setup.auto_config='0'
-	uci -q commit mesh11sd
+	/etc/init.d/mesh11sd stop    2>/dev/null || true
+	/etc/init.d/mesh11sd disable 2>/dev/null || true
 	sync; reboot
 }
 
@@ -90,13 +89,16 @@ do_network() {
 					set network.lan.device='br-lan'
 					set network.lan.ipaddr='$lan_ip'
 					set network.lan.netmask='$netmask'
-					set network.lan.gateway='$gateway'
 					del network.lan.ip6assign
 					set network.lan.multipath='off'
+					del network.lan.gateway
 					del network.lan.dns
-					add_list network.lan.dns='$gateway'
 					set network.${BR_DEV}.stp='$stp'
 				EOF
+				[ -n "$gateway" ] && {
+					uci -q set network.lan.gateway="$gateway"
+					uci -q add_list network.lan.dns="$gateway"
+				}
 			;;
 			dhcp)
 				uci -q batch <<-EOF
@@ -329,7 +331,7 @@ do_services() {
 }
 
 do_mesh11sd() {
-	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd.setup):$luci_hijack")
+	local m11_hash; m11_hash=$(hash_value "$(uci -q show mesh11sd.setup)$(uci -q show mesh11sd.mesh_params):$luci_hijack")
 	[ "$m11_hash" = "$old_m11_hash" ] && return 1
 	uci -q set mesh_node.main.old_m11_hash="$m11_hash"
 	return 0
@@ -343,23 +345,28 @@ do_usteer() {
 	return 0
 }
 
-exit_mesh11sd() {
-	/etc/init.d/mesh11sd stop    2>/dev/null || true
-	/etc/init.d/mesh11sd disable 2>/dev/null || true
-	for config in wireless dhcp network firewall system; do
-		[ -f "/etc/config/${config}_mesh11sd_default" ] && \
+restore_snapshot() {
+	local config dir='/etc/mesh_node_bk/pre_mesh11sd'
+	for config in dhcp network firewall wireless system; do
+		if [ -f "$dir/$config" ]; then
+			cp "$dir/$config" "/etc/config/$config"
+		elif [ -f "/etc/config/${config}_mesh11sd_default" ]; then
 			cp "/etc/config/${config}_mesh11sd_default" "/etc/config/$config"
+		fi
 		uci -q revert "$config"
 	done
-	uci -q set mesh11sd.setup.auto_config='0'
-	uci -q set mesh11sd.setup.enabled='0'
-	uci -q set mesh11sd.setup.commit_all='0'
-	uci -q commit mesh11sd
+}
+
+exit_mesh11sd() {
+	local h
+	/etc/init.d/mesh11sd stop    2>/dev/null || true
+	/etc/init.d/mesh11sd disable 2>/dev/null || true
+	restore_snapshot
 	[ -f /www/cgi-bin/luci.original ] && \
 		cp /www/cgi-bin/luci.original /www/cgi-bin/luci && \
 		chmod 755 /www/cgi-bin/luci
 	for h in old_mesh_hash old_radio_hash old_lan_hash old_wan_hash \
-		old_batadv_hash old_m11_hash old_usteer_hash old_hostname old_lan_ip; do
+		old_batadv_hash old_m11_hash old_usteer_hash old_topo_hash old_hostname; do
 		uci -q del mesh_node.main.$h
 	done
 	uci -q set mesh_node.main.old_band_mode="$band_mode"
@@ -378,7 +385,11 @@ apply_luci_hijack() {
 }
 
 enter_mesh11sd() {
-	local sec config svc
+	local sec svc config dir='/etc/mesh_node_bk/pre_mesh11sd'
+	mkdir -p "$dir"
+	for config in dhcp network firewall wireless system; do
+		[ -f "/etc/config/$config" ] && cp "/etc/config/$config" "$dir/$config"
+	done
 	for config in mesh11sd wireless dhcp network firewall system; do
 		rm -f "/etc/config/${config}_mesh11sd_default"
 	done
@@ -393,11 +404,25 @@ enter_mesh11sd() {
 		[ -x "/etc/init.d/$svc" ] && /etc/init.d/"$svc" enable 2>/dev/null
 	done
 	uci -q del mesh_node.main.old_init
+	if [ "$wan_proto" = "bridge" ] || [ "$combo_mode" = "bridge_static" ]; then
+		uci -q del network.wan
+		uci -q del network.wan6
+		uci -q add_list "network.$BR_DEV.ports=wan"
+	fi
+	[ "$lan_proto" = "static" ] && [ -n "$lan_ip" ] && {
+		uci -q set network.lan.ipaddr="$lan_ip"
+		uci -q set network.lan.netmask="$netmask"
+	}
+	for sec in old_mesh_hash old_radio_hash old_lan_hash old_wan_hash \
+		old_batadv_hash old_m11_hash old_usteer_hash; do
+		uci -q del mesh_node.main.$sec
+	done
+	[ -n "$topo_hash" ] && uci -q set mesh_node.main.old_topo_hash="$topo_hash"
+	uci -q set mesh11sd.setup.enabled="$m11_enable"
+	uci -q set mesh_node.main.old_band_mode='2'
 	uci -q commit wireless
 	uci -q commit network
-	uci -q set mesh11sd.setup.enabled="$m11_enable"
 	uci -q commit mesh11sd
-	uci -q set mesh_node.main.old_band_mode='2'
 	uci -q commit mesh_node
 	/etc/init.d/mesh11sd enable 2>/dev/null
 	apply_luci_hijack
@@ -443,9 +468,9 @@ start() {
 		  log_level luci_hijack m11_enable mesh_hash mesh_id \
 		  mesh_network mesh_pass mesh_radio netmask old_band_mode \
 		  old_batadv_hash old_hostname old_lan_hash old_lan_ip \
-		  old_m11_hash old_mesh_hash old_radio_hash \
+		  old_m11_hash old_mesh_hash old_radio_hash old_topo_hash \
 		  old_usteer_hash old_wan_hash pkg pppoe_pass \
-		  pppoe_user radio_hash ssid_2g ssid_5g ssid_6g \
+		  pppoe_user radio_hash ssid_2g ssid_5g ssid_6g topo_hash \
 		  use_batadv wan_hash wan_proto wifi_pass wifi_ssid \
 		  network_changed=0 mesh11sd_changed=0 usteer_changed=0 \
 		  wireless_changed=0 m11_desired=0 usteer_desired=0 lan_changed=0
@@ -476,6 +501,7 @@ start() {
 	config_get old_m11_hash    main old_m11_hash
 	config_get old_mesh_hash   main old_mesh_hash
 	config_get old_radio_hash  main old_radio_hash
+	config_get old_topo_hash   main old_topo_hash
 	config_get old_usteer_hash main old_usteer_hash
 	config_get old_wan_hash    main old_wan_hash
 	config_get pppoe_pass      main pppoe_pass
@@ -494,6 +520,8 @@ start() {
 	config_get_bool use_batadv    main use_batadv    0
 	config_get_bool luci_hijack   main luci_hijack   0
 
+	topo_hash=$(hash_value "${wan_proto}:${combo_mode}:${lan_proto}:${lan_ip}:${netmask}:${gateway}:${pppoe_user}:${pppoe_pass}:$(uci -q get mesh_node.main.init)")
+
 	[ "$enabled" = 1 ] || return 0
 	cleanup_ap_temp
 	backup_configs
@@ -504,13 +532,15 @@ start() {
 		*) band_mode=0;  m11_enable=0 ;;
 	esac
 
-	local usteer_desired="$enable_usteer"
+	usteer_desired="$enable_usteer"
 	[ "$band_mode" = "2" ] && { usteer_desired=0; m11_desired="$m11_enable"; }
 
 	uci -q set usteer.@usteer[0].enabled="$usteer_desired"
-	uci -q set mesh11sd.setup.enabled="$m11_desired"
 	uci -q commit usteer
-	uci -q commit mesh11sd
+	if [ "$band_mode" = "2" ] || [ "$old_band_mode" = "2" ]; then
+		uci -q set mesh11sd.setup.enabled="$m11_desired"
+		uci -q commit mesh11sd
+	fi
 
 	[ "$old_band_mode" = "2" -a "$band_mode" != "2" ] && { exit_mesh11sd; return 0; }
 	[ "$band_mode" = "2" -a "$old_band_mode" != "2" ] && { enter_mesh11sd; return 0; }
@@ -522,9 +552,29 @@ start() {
 		/etc/init.d/system reload
 	}
 
-	do_services
+	[ "$band_mode" = "2" ] || do_services
 	if [ "$band_mode" = "2" ]; then
-		do_mesh11sd && mesh11sd_changed=1
+		if [ -n "$old_topo_hash" ] && [ "$topo_hash" != "$old_topo_hash" ]; then
+			/etc/init.d/mesh11sd stop 2>/dev/null || true
+			restore_snapshot
+			do_network
+			uci -q commit network
+			uci -q commit dhcp
+			enter_mesh11sd
+			return 0
+		fi
+		uci -q set mesh_node.main.old_topo_hash="$topo_hash"
+		if [ "$lan_proto" = "static" ] && [ -n "$lan_ip" ] && \
+		   { [ "$lan_ip" != "$(uci -q get network.lan.ipaddr)" ] || \
+		     [ "$netmask" != "$(uci -q get network.lan.netmask)" ]; }; then
+			uci -q set network.lan.ipaddr="$lan_ip"
+			uci -q set network.lan.netmask="$netmask"
+			mesh11sd_changed=1
+		fi
+		if do_mesh11sd; then
+			mesh11sd_changed=1
+			apply_luci_hijack
+		fi
 	else
 		do_wireless
 		do_batadv   && network_changed=1
@@ -532,7 +582,7 @@ start() {
 		do_usteer   && usteer_changed=1
 	fi
 	uci -q set mesh_node.main.old_band_mode="$band_mode"
-	for pkg in mesh_node wireless network dhcp firewall usteer mesh11sd; do
+	for pkg in mesh_node wireless network dhcp firewall usteer; do
 		uci -q commit "$pkg"
 	done
 
