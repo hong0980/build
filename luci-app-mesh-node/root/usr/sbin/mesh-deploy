@@ -107,7 +107,7 @@ cmd_deploy() {
 	[ -n "$sub_ip" ] || { log "usage: mesh-deploy deploy <ip>"; return 1; }
 
 	suggest="$(ssh_sub "$sub_ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
-	lan_ip="$(json_get "$suggest" SUGGEST_IP)"
+	lan_ip="${2:-$(json_get "$suggest" SUGGEST_IP)}"
 	sub_mac="$(neigh_mac "$sub_ip")"
 
 	log "sub $sub_ip will get lan_ip=$lan_ip"
@@ -169,7 +169,7 @@ cmd_batch() {
 
 case "$1" in
 	list)   cmd_list ;;
-	deploy) cmd_deploy "$2" ;;
+	deploy) cmd_deploy "$2" "$3" ;;
 	batch)  cmd_batch ;;
 	*)      log "usage: mesh-deploy list|deploy <ip>|batch" ;;
 esac

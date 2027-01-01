@@ -1246,7 +1246,7 @@ return view.extend({
 					n.state = cur ? _('Syncing...') : _('Deploying...');
 					render();
 					// return Promise.resolve({ code: 0, stdout: 'sub 192.168.2.157 will get lan_ip=192.168.2.3\nchild hostname: OpenWrt-5EABF1\npushed to 192.168.2.157, applying\ndone, sub should come up at 192.168.2.3' })
-					return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n.TEMP_IP])
+					return fs.exec('/usr/sbin/mesh-deploy', ['deploy', n.TEMP_IP, n.SUGGEST_IP])
 					.then(function (r) {
 						if (r.code !== 0) { n.state = '✗ ' + _('Failed'); return render(); }
 						n.state = '✓ ' + (cur ? _('Sync successful') : _('Deploy successful'));
@@ -1257,45 +1257,53 @@ return view.extend({
 				}
 
 				function render() {
-					var sync = nodes.filter(function (n) {
-						return n.SOURCE === 'current' && !n.state;
-					});
+					var sync = nodes.filter(function (n) { return n.SOURCE === 'current' && !n.state; });
 					ui.showModal(_('Child Nodes'), [
 						E('div', { 'style': 'padding:8px 0;max-height:60vh;overflow-y:auto' },
 							nodes.map(function (n) {
 								var cur = n.SOURCE === 'current';
 								var busy = /…|\.\.\./.test(n.state || '');
+								var info = E('div', { 'style': 'font-size:12px;margin-top:4px' },
+									cur ? n.TEMP_IP
+										: `${n.TEMP_IP} → ${n.SUGGEST_IP}  ${_('Port')}: ${n.SOURCE.toUpperCase()}`);
 								return E('div', { 'style': 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee' }, [
 									E('div', { 'style': 'flex:1;min-width:160px;text-align:left' }, [
 										E('span', { 'style': 'font-size:15px;font-weight:600;color:#333' }, n.HOST + ' '),
 										E('span', { 'style': 'font-size:12px;color:#4caf50;background:#e8f5e9;padding:2px 8px;border-radius:10px' },
-											cur ? _('Deployed') : _('Ready')),
-										E('div', { 'style': 'font-size:12px;color:#666;margin-top:4px;font-family:monospace' },
-											cur ? n.TEMP_IP
-											    : n.TEMP_IP + ' → ' + n.SUGGEST_IP + '  GW: ' + n.GW + '  ' + _('Source') + ': ' + n.SOURCE)
+											/^✓/.test(n.state || '') ? n.state.slice(2) : cur ? _('Deployed') : _('Ready')),
+										info
 									]),
-									E('button', {
+									cur ? '' : E('input', {
+										'value': n.SUGGEST_IP, 'style': 'width:110px',
+										'title': _('Available IP detected, custom IP must be unused'),
+										'input': function (ev) {
+											n.SUGGEST_IP = ev.target.value.trim();
+											info.textContent = `${n.TEMP_IP} → ${n.SUGGEST_IP}  ${_('Port')}: ${n.SOURCE.toUpperCase()}`;
+										}
+									}),
+									/^✓/.test(n.state || '') ? '' : E('button', {
 										'class': 'btn cbi-button-apply' + (busy ? ' spinning' : ''),
-										'disabled': (busy || /^✓/.test(n.state || '')) ? true : null,
+										'disabled': busy ? true : null,
 										'click': ui.createHandlerFn(this, deploy, n)
 									}, n.state || (cur ? _('Sync Mode') : _('Deploy'))),
-									E('a', { 'class': 'btn', target: '_blank', href: 'http://' + n.TEMP_IP + '/' }, _('Open'))
+									E('a', { 'class': 'btn', target: '_blank', href: `http://${n.TEMP_IP}/` }, _('Open'))
 								]);
 							})),
-						E('div', { 'class': 'button-row' }, [
-							sync.length > 1 ? E('button', {
-								'class': 'btn cbi-button-apply',
-								'click': ui.createHandlerFn(this, function () {
-									return sync.reduce(function (p, n) {
-										return p.then(function () { return deploy(n); });
-									}, Promise.resolve());
-								})
-							}, _('Sync All (%d)').format(sync.length)) : '',
-							E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel'))
-						])
+							E('div', { 'class': 'button-row' }, [
+								sync.length > 1 ? E('button', {
+									'class': 'btn cbi-button-apply',
+									'click': ui.createHandlerFn(this, function () {
+										return sync.reduce(function (p, n) {
+											return p.then(function () { return deploy(n); });
+										}, Promise.resolve());
+									})
+								}, _('Sync All (%d)').format(sync.length)) : '',
+								E('button', {
+									'class': 'btn', 'style': 'margin-left:auto;margin-right:0', 'click': ui.hideModal
+								}, _('Cancel'))
+							])
 					]);
 				}
-
 				render();
 			}).catch(function (e) {
 				showMeshModal(_('Child Nodes'), _('Execution failed: %s').format(e.message || e), null);
@@ -1334,7 +1342,7 @@ return view.extend({
 			ui.showModal(_('Restore First-use Config'), [
 				E('p', { 'class': 'alert-message error' },
 					_('All mesh_node settings will be cleared and the first-use backup configs restored. The device will reboot.')),
-				oldAddr ? E('p', { 'class': 'alert-message info' }, _('After reboot, the LAN IP will return to %s. Please reconnect and open LuCI at that address.').format(oldAddr)) : '',
+				oldAddr ? E('p', _('After reboot, the LAN IP will return to %s. Please reconnect and open LuCI at that address.').format(oldAddr)) : '',
 				E('div', { 'class': 'button-row' }, [
 					E('button', {
 						'class': 'btn cbi-button-negative',

@@ -1136,8 +1136,14 @@ msgstr "就绪"
 msgid "Scanned"
 msgstr "扫描到"
 
-msgid "Source"
-msgstr "来源"
+msgid "Gateway"
+msgstr "网关"
+
+msgid "Available IP detected, custom IP must be unused"
+msgstr "已检测到的可用 IP，自定义 IP 须未被占用"
+
+msgid "Port"
+msgstr "端口"
 
 msgid "Deploy"
 msgstr "部署"
