@@ -1280,8 +1280,9 @@ return view.extend({
 		o.onclick = function (ev, section_id) {
 			var self = this;
 			var pass = s.formvalue(section_id, 'sub_pass') || '';
-			var nodes = [];
-			var table = E('table', { 'class': 'table', 'id': 'mesh-child-nodes', 'style': 'table-layout:fixed;width:100%' }, [
+			var footer = E('div', { 'class': 'button-row' });
+			var nodes = [], busyAll = false;
+			var table = E('table', { 'class': 'table' }, [
 				E('tr', { 'class': 'tr table-titles' }, [
 					E('th', { 'class': 'th', 'style': 'width:27%' }, _('Node')),
 					E('th', { 'class': 'th', 'style': 'width:17%' }, _('Temp IP')),
@@ -1290,12 +1291,33 @@ return view.extend({
 					E('th', { 'class': 'th cbi-section-actions', 'style': 'width:25%' }, _('Actions'))
 				])
 			]);
-			var footer = E('div', { 'class': 'button-row', 'style': 'display:flex;justify-content:flex-end;gap:6px' }, []);
+
+			function pendingNodes() {
+				return nodes.filter(function (n) {
+					return n.SOURCE !== 'current' && !/^✓/.test(n.state || '');
+				});
+			}
+
+			function badPendingIP() {
+				return pendingNodes().some(function (n) {
+					var p = n.SUGGEST_IP.split('.');
+					return p.length !== 4 || p.some(function (o) {
+						return !/^\d+$/.test(o) || +o > 255;
+					}) || p[3] === '0' || p[3] === '255' ||
+					nodes.some(function (o) {
+						return o !== n && (o.SUGGEST_IP === n.SUGGEST_IP ||
+							o.TEMP_IP === n.SUGGEST_IP);
+					});
+				});
+			}
 
 			function render(placeholder) {
+				busyAll = nodes.some(function (n) {
+					return !!n.state && !/^[✓✗]/.test(n.state);
+				});
 				var rows = nodes.map(function (n) {
 					var cur = n.SOURCE === 'current';
-					var busy = !!n.state && !/^✓/.test(n.state);
+					var busy = !!n.state && !/^[✓✗]/.test(n.state);
 					var dup = !cur && nodes.some(function (o) {
 						return o !== n && o.SUGGEST_IP === n.SUGGEST_IP;
 					});
@@ -1324,18 +1346,25 @@ return view.extend({
 									}).length > 1;
 									inp.style.borderColor = d ? '#d32f2f' : '';
 									var btn = inp.closest('tr').querySelector('button');
-									if (btn && !btn.classList.contains('spinning'))
-										btn.disabled = d;
+									if (btn && !btn.classList.contains('spinning')) btn.disabled = busyAll || d;
 								});
+								var all = footer.querySelector('.deploy-all');
+								if (all) {
+									var bad = badPendingIP() || busyAll;
+									all.disabled = bad;
+									all.style.opacity = bad ? '.45' : '';
+								}
 							}
 						}),
-						E('span', { 'style': 'font-size:12px;color:#4caf50;background:#e8f5e9;padding:2px 6px;border-radius:10px;white-space:nowrap' },
-							/^✓/.test(n.state || '') ? n.state.slice(2) : cur ? _('Deployed') : _('Ready')),
+						E('span', { 'style': 'font-size:12px;padding:2px 6px;border-radius:10px;white-space:nowrap;' +
+							(/^✗/.test(n.state || '') ? 'color:#d32f2f;background:#ffebee' : 'color:#4caf50;background:#e8f5e9') },
+							/^[✓✗]/.test(n.state || '') ? n.state.slice(2) : cur ? _('Deployed') : _('Ready')),
 						E('div', { 'class': 'cbi-section-actions', 'style': 'display:flex;gap:6px;flex-wrap:nowrap' }, [
 							/^✓/.test(n.state || '') ? '' : E('button', {
 								'class': 'btn cbi-button-apply' + (busy ? ' spinning' : ''),
-								'style': 'flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap;font-size:13px',
-								'disabled': (busy || dup) ? true : null,
+								'style': 'flex:1 1 0;min-width:0;padding-left:2px;padding-right:2px;white-space:nowrap;font-size:13px' +
+									(dup ? ';opacity:.45' : ''),
+								'disabled': (busyAll || dup) ? true : null,
 								'click': ui.createHandlerFn(self, deploy, n)
 							}, n.state || (cur ? _('Sync') : _('Deploy'))),
 							busy ? '' : E('a', {
@@ -1346,52 +1375,61 @@ return view.extend({
 						])
 					];
 				});
-				cbi_update_table(table, rows, E('em', {}, placeholder || _('No child node found.')));
+
+				cbi_update_table(table, rows,
+					E('em', { 'class': 'spinning' }, placeholder || _('No child node found.')));
 
 				var curNodes = nodes.filter(function (n) {
 					return n.SOURCE === 'current' && !/^✓/.test(n.state || '');
 				});
+				var pending = pendingNodes();
+				var badIP = badPendingIP();
 				footer.innerHTML = '';
 				if (curNodes.length > 1)
 					footer.appendChild(E('button', {
 						'class': 'btn cbi-button-apply',
-						'style': 'margin-right:auto',
-						'click': ui.createHandlerFn(self, deployAll)
+						'style': busyAll ? 'opacity:.45' : '',
+						'disabled': busyAll ? true : null,
+						'click': ui.createHandlerFn(self, batch, curNodes, true)
 					}, _('Sync All (%d)').format(curNodes.length)));
-				footer.appendChild(E('button', {
-					'class': 'btn', 'click': ui.hideModal
-				}, _('Cancel')));
+				if (pending.length > 1)
+					footer.appendChild(E('button', {
+						'class': 'btn cbi-button-apply deploy-all',
+						'style': 'margin-right:auto' + ((badIP || busyAll) ? ';opacity:.45' : ''),
+						'disabled': (badIP || busyAll) ? true : null,
+						'click': ui.createHandlerFn(self, batch, pending, true)
+					}, _('Deploy All (%d)').format(pending.length)));
+				footer.appendChild(E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')));
 			}
 
 			function scan(retry) {
 				var old = nodes;
+				function again() {
+					if (!(retry > 0)) return false;
+					nodes = old;
+					render();
+					setTimeout(function () { scan(retry - 1); }, 3000);
+					return true;
+				}
 				return fs.write('/tmp/mesh_deploy_pass', pass).then(function () {
 					return fs.exec('/usr/sbin/mesh-deploy', [ 'list' ]);
 				}).then(function (r) {
 					var data = null;
 					try { data = JSON.parse(r.stdout || ''); } catch (e) {}
 					if (!data || !Array.isArray(data.nodes)) {
-						if (retry > 0) {
-							nodes = old;
-							render();
-							setTimeout(function () { scan(retry - 1); }, 3000);
-							return;
-						}
+						if (again()) return;
 						nodes = [];
-						render(((r.stdout || '') + (r.stderr || '')).trim() ||
-							_('No child node found.'));
+						render(((r.stdout || '') + (r.stderr || '')).trim() || _('No child node found.'));
 						return;
 					}
 					var done = {};
 					old.forEach(function (o) {
-						if (/^✓/.test(o.state || ''))
-							done[o.MAC] = o;
+						if (/^✓/.test(o.state || '')) done[o.MAC] = o;
 					});
 					nodes = data.nodes;
 					nodes.forEach(function (o) {
 						o.SUGGEST_IP = o.SUGGEST_IP || o.TEMP_IP;
-						if (done[o.MAC])
-							o.state = done[o.MAC].state;
+						if (done[o.MAC]) o.state = done[o.MAC].state;
 					});
 					var missing = Object.keys(done).filter(function (mac) {
 						return !nodes.some(function (o) { return o.MAC === mac; });
@@ -1404,30 +1442,25 @@ return view.extend({
 					}
 					render((r.stderr || '').trim() || null);
 				}).catch(function (e) {
-					if (retry > 0) {
-						nodes = old;
-						render();
-						setTimeout(function () { scan(retry - 1); }, 3000);
-						return;
-					}
+					if (again()) return;
 					nodes = [];
 					render(_('Execution failed: %s').format(e.message || e));
 				});
 			}
 
-			function deploy(n, skipScan) {
+			function deploy(n, skipScan, quiet) {
 				var cur = n.SOURCE === 'current';
-				n.state = cur ? _('Syncing...') : _('Deploying...');
+				n.state = cur ? _('Syncing') : _('Deploying');
 				render();
 				return fs.exec('/usr/sbin/mesh-deploy',
 					[ 'deploy', n.TEMP_IP, n.SUGGEST_IP ]).then(function (r) {
 					if (r.code !== 0) {
-						n.state = '';
+						n.state = quiet ? '✗ ' + (cur ? _('Sync failed') : _('Deploy failed')) : '';
 						render();
-						showMeshModal(cur ? _('Sync') : _('Deploy'),
-							((r.stdout || '') + (r.stderr || '')).trim() ||
-							_('Deploy failed.'), null);
-						return;
+						if (!quiet)
+							showMeshModal(cur ? _('Sync') : _('Deploy'),
+								((r.stdout || '') + (r.stderr || '')).trim() || _('Deploy failed.'), null);
+						return false;
 					}
 					var m = (r.stdout || '').match(/lan_ip=([0-9.]+)/);
 					if (m) n.SUGGEST_IP = m[1];
@@ -1436,28 +1469,29 @@ return view.extend({
 					n.SOURCE = 'current';
 					render();
 					if (!skipScan) setTimeout(function () { scan(10); }, 3000);
+					return true;
 				}).catch(function (e) {
-					n.state = '';
+					n.state = quiet ? '✗ ' + (cur ? _('Sync failed') : _('Deploy failed')) : '';
 					render();
-					showMeshModal(cur ? _('Sync') : _('Deploy'), _('Execution failed: %s').format(e.message || e), null);
+					if (!quiet)
+						showMeshModal(cur ? _('Sync') : _('Deploy'), _('Execution failed: %s').format(e.message || e), null);
+					return false;
 				});
 			}
 
-			function deployAll() {
-				var curNodes = nodes.filter(function (n) {
-					return n.SOURCE === 'current' && !/^✓/.test(n.state || '');
-				});
-				return curNodes.reduce(function (p, n) {
-					return p.then(function () { return deploy(n, true); });
+			function batch(list, quiet) {
+				return list.reduce(function (p, n) {
+					return p.then(function () { return deploy(n, true, quiet); });
 				}, Promise.resolve()).then(function () {
 					setTimeout(function () { scan(10); }, 3000);
 				});
 			}
 
-			ui.showModal(_('Child Nodes'), [
-				E('div', { 'style': 'padding:8px 0;max-height:60vh;overflow-y:auto' }, [ table ]),
-				footer
-			]);
+			var modal = ui.showModal(_('Child Nodes'), [ table, footer ]);
+			if (modal) {
+				modal.style.width = '92vw';
+				modal.style.maxWidth = '780px';
+			}
 			render(_('Scanning for child nodes...'));
 			return scan();
 		};

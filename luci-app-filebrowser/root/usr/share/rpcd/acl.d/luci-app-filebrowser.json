@@ -26,7 +26,7 @@
 				"/*": [ "write", "remove" ]
 			},
 			"ubus": {
-				"file": [ "exec", "remove", "write" ],
+				"file": [ "exec", "remove", "write" ]
 			},
 			"uci": [ "filebrowser" ]
 		}

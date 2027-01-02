@@ -202,12 +202,30 @@ const normalizeLF = (s) => (typeof s === 'string' ? s.replace(/\r\n/g, '\n').rep
 const sanitizeLF = (filePath) => {
 	if (!/\.(sh|bash|init|hotplug|uc|conf|network|dhcp|firewall)$/i.test(filePath) &&
 		!/\/(hotplug\.d|init\.d)\//.test(filePath)) return Promise.resolve();
-	return fs.exec('/bin/sh', ['-c', `sed -i 's/\\r$//' '${filePath}'`]).catch(() => {});
+	return fs.exec('/bin/sh', ['-c', 'sed -i \'s/\r$//\' "$1"', 'sh', filePath]).then(r => { if (r.code !== 0) throw new Error(r.stderr || 'sed failed'); });
+};
+
+// fs.write sends the whole content in one ubus call and fails above ~64K
+// ("No related RPC reply"), so write base64 in chunks via sh instead.
+// Truncating with > keeps the existing inode and permissions.
+const writeFile = (path, content) => {
+	const bytes = new TextEncoder().encode(content);
+	let bin = '';
+	for (let i = 0; i < bytes.length; i += 0x8000)
+		bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+	const b64 = btoa(bin);
+	const chunks = [];
+	for (let i = 0; i < b64.length; i += 16384)
+		chunks.push(b64.slice(i, i + 16384));
+	if (!chunks.length) chunks.push('');
+	return chunks.reduce((p, chunk, idx) => p.then(() =>
+		fs.exec('/bin/sh', ['-c', `printf %s "$2" | base64 -d ${idx ? '>>' : '>'} "$1"`, 'sh', path, chunk])
+			.then(r => { if (r.code !== 0) throw new Error(r.stderr || 'write failed'); })
+	), Promise.resolve());
 };
 
 return view.extend({
 	styleInjected: false,
-	_editorPool: null,
 
 	load: function (p = null, useCache = false) {
 		this._cache = this._cache || new Map();
@@ -546,7 +564,7 @@ return view.extend({
 
 	showAceEditor: function (file, content, editable) {
 		let editor = null;
-		const originalContent = content;
+		const originalContent = normalizeLF(content);
 		const containerId = 'ace-' + Date.now();
 		const syntaxid = 'syntax-' + Date.now();
 		const path = file.linkTarget || file.path;
@@ -574,16 +592,18 @@ return view.extend({
 			style: `display:${!!editable ? 'inline-block' : 'none'};`,
 			class: 'btn cbi-button-positive important',
 			click: ui.createHandlerFn(this, () => {
-				if (!editor) return;
-				const val = editor.getValue();
-				fs.write(path, normalizeLF(val))
-					.then(() => sanitizeLF(path))
+				if (!editor)
+					return this.showNotification(_('Editor not ready'), 5000, 'error');
+				return writeFile(path, normalizeLF(editor.getValue()))
+					.catch(e => { throw new Error('write: ' + (e.message || e)); })
+					.then(() => sanitizeLF(path).catch(e => { throw new Error('written, but CRLF cleanup failed: ' + (e.message || e)); }))
 					.then(() => {
 						this.showNotification(_('%s File saved successfully!').format(path), '', 'success');
+						editor.destroy();
+						ui.hideModal();
 						this.reload();
 					})
-					.catch(error => this.modalnotify(null, E('p', _('Save failed: %s').format(error.message || error)), '', 'warning'))
-					.finally(() => ui.hideModal());
+					.catch(error => this.showNotification(_('Save failed: %s').format(error.message || error), 8000, 'error'));
 			})
 		}, _('Save'));
 		const btnFull = E('button', { class: 'btn', style: 'padding: 0 8px;margin-left:auto;' }, _('full screen'));
@@ -625,9 +645,10 @@ return view.extend({
 				E('button', {
 					class: 'btn',
 					click: ui.createHandlerFn(this, () => {
-						if (editor?.getValue() !== originalContent)
+						if (editor && normalizeLF(editor.getValue()) !== originalContent)
 							if (!confirm(_('You have unsaved changes. Discard them?'))) return;
 						if (this._isFullscreen) btnExit.click();
+						editor?.destroy();
 						ui.hideModal();
 					})
 				}, _('Close'))
@@ -652,7 +673,7 @@ return view.extend({
 		], 'cbi-modal');
 
 		requestAnimationFrame(() => {
-			this.getOrCreateEditor(containerId, {
+			this.initAceEditor({
 				content, editable, syntaxid,
 				mode, changeIndicator, saveBtn,
 				originalContent, wrapCheckbox,
@@ -660,7 +681,7 @@ return view.extend({
 			}).then(ed => {
 				editor = ed;
 				editor.resize();
-			});
+			}).catch(e => this.showNotification(_('Editor failed to load: %s').format(e.message || e), 8000, 'error'));
 
 			if (container) {
 				container.addEventListener('keydown', (e) => {
@@ -677,11 +698,12 @@ return view.extend({
 	},
 
 	showSimpleEditor: function (file, content, editable) {
-		const originalContent = content;
+		const originalContent = normalizeLF(content);
+		const path = file.linkTarget || file.path;
 		const container = E('textarea', {
 			class: 'cbi-input-text', readonly: !editable || undefined, type: 'text',
 			input: ev => {
-				const isDirty = ev.target.value !== originalContent;
+				const isDirty = normalizeLF(ev.target.value) !== originalContent;
 				saveBtn.style.display = (isDirty && !ev.target.readOnly) ? 'inline-block' : 'none';
 			},
 			style: 'height:320px;font-family:Consolas;background-color:#212121;color:#fff;font-size:14px;'
@@ -689,14 +711,15 @@ return view.extend({
 		const saveBtn = E('button', {
 			class: 'btn cbi-button-positive important', style: `display:${!!editable ? 'inline-block' : 'none'};`,
 			click: ui.createHandlerFn(this, () => {
-				fs.write(file.path, normalizeLF(container.value))
-					.then(() => sanitizeLF(file.path))
+				return writeFile(path, normalizeLF(container.value))
+					.catch(e => { throw new Error('write: ' + (e.message || e)); })
+					.then(() => sanitizeLF(path).catch(e => { throw new Error('written, but CRLF cleanup failed: ' + (e.message || e)); }))
 					.then(() => {
-						this.showNotification(_('%s File saved successfully!').format(file.path), '', 'success');
+						this.showNotification(_('%s File saved successfully!').format(path), '', 'success');
+						ui.hideModal();
 						this.reload();
 					})
-					.catch(error => this.modalnotify(null, E('p', _('Save failed: %s').format(error.message || error)), '', 'warning'))
-					.finally(() => ui.hideModal());
+					.catch(error => this.showNotification(_('Save failed: %s').format(error.message || error), 8000, 'error'));
 			})
 		}, _('Save'));
 		const btnFull = E('button', { class: 'btn', style: 'padding: 0 8px;margin-left:auto;' }, _('full screen'));
@@ -743,7 +766,7 @@ return view.extend({
 				E('button', {
 					class: 'btn',
 					click: ui.createHandlerFn(this, () => {
-						if (container.value !== originalContent && !container.readOnly)
+						if (normalizeLF(container.value) !== originalContent && !container.readOnly)
 							if (!confirm(_('You have unsaved changes. Discard them?'))) return;
 						if (this._isFullscreen) btnExit.click();
 						ui.hideModal();
@@ -931,22 +954,21 @@ return view.extend({
 							? fs.exec('/bin/mkdir', ['-p', '-m', dirPerm, fullDir])
 							: Promise.resolve({ code: 0 });
 
-						p.then(res => {
+						return p.then(res => {
 							if (res?.code !== 0) throw new Error(res.stderr);
 							if (!fullFile) {
 								this.showNotification(_('Directory %s created successfully').format(fullDir), '', 'success');
 								return this.reload(fullDir);
 							}
-							return fs.write(fullFile, normalizeLF(content), parseInt(filePerm, 8))
+							return writeFile(fullFile, normalizeLF(content))
+							.then(() => fs.exec('/bin/chmod', [filePerm, fullFile]))
 								.then(() => sanitizeLF(fullFile))
 								.then(() => {
 									this.showNotification(_('File %s created successfully').format(fullFile), '', 'success');
 									return this.reload(fullDir);
 								});
-						}).catch(e => {
-							this.modalnotify(null, E('p', _('Create failed: %s').format(e.message || e)), '', 'error');
-							throw e;
-						}).finally(() => ui.hideModal());
+						}).then(() => { editor?.destroy(); ui.hideModal(); })
+						.catch(e => this.showNotification(_('Create failed: %s').format(e.message || e), 8000, 'error'));
 					})
 				}, _('Create')),
 				' ',
@@ -957,7 +979,7 @@ return view.extend({
 		requestAnimationFrame(() => {
 			if (window._aceReady)
 				this.initAceEditor({ containerId, editable: true })
-					.then(ed => { editor = ed; setmode(); });
+					.then(ed => { editor = ed; setmode(); }).catch(e => this.showNotification(_('Editor failed to load: %s').format(e.message || e), 8000, 'error'));
 
 			pathInput.addEventListener('input', updateUI);
 			ui.addValidator(pathInput, 'string', false, () => result && (result.valid || result.error));
@@ -1005,20 +1027,20 @@ return view.extend({
 				E('button', {
 					class: 'btn cbi-button-positive important',
 					click: ui.createHandlerFn(this, () => {
-						if (!newname || newname === oldname)
-							return this.modalnotify(null, E('p', _('Please enter a new name')), 3000);
+						if (!newname || newname === oldname || /[\/]/.test(newname) || newname === '..')
+							return this.showNotification(_('Please enter a valid new name'), 3000, 'error');
 
-						return fs.exec('/bin/mv', [path, path.replace(/[^/]+$/, newname)])
+						const target = path.replace(/[^/]+$/, newname);
+						return fs.stat(target).then(() => { throw new Error(_('Target already exists')); }, () => null)
+							.then(() => fs.exec('/bin/mv', [path, target]))
 							.then(r => {
 								if (r.code !== 0)
 									throw new Error(r.stderr || _('Unknown error during rename'));
 
 								this.showNotification(_('Renamed: %s to %s').format(path, newname), '', 'success');
+								ui.hideModal();
 								return this.reload();
-							}).catch(e => {
-								this.modalnotify(null, E('p', _('Rename failed: %s').format(e.message || e)), '', 'error');
-								throw e;
-							}).finally(() => ui.hideModal());
+							}).catch(e => this.showNotification(_('Rename failed: %s').format(e.message || e), 8000, 'error'));
 					})
 				}, _('Rename'))
 			])
@@ -1060,12 +1082,12 @@ return view.extend({
 						return fs.exec('/bin/chmod', [val, path])
 							.then(r => {
 								if (r.code !== 0) throw new Error(r.stderr);
+								ui.hideModal();
 								this.reload();
 								this.showNotification(_('Permissions updated: %s').format(path), 2000, 'success');
 							})
 							.catch(e =>
-								this.showNotification(_('Failed to change permissions: %s').format(e.message || e), 5000, 'error'))
-							.finally(() => ui.hideModal());
+								this.showNotification(_('Failed to change permissions: %s').format(e.message || e), 5000, 'error'));
 					})
 				}, _('Apply'))
 			])
@@ -1077,6 +1099,9 @@ return view.extend({
 		files = L.toArray(files);
 		if (files.length === 0) return;
 		const paths = files.map(({ path }) => path);
+		const protectedPaths = ['/', '/bin', '/etc', '/lib', '/overlay', '/proc', '/rom', '/sbin', '/sys', '/usr', '/www'];
+		if (paths.some(p => protectedPaths.includes(p.replace(/\/+$/, '') || '/')))
+			return this.showNotification(_('Refusing to delete a system directory'), 5000, 'error');
 		const previewList = paths.slice(0, 5).map(f => f).join('\n');
 		const moreSuffix = paths.length > 5 ? '\n...' : '';
 
@@ -1114,9 +1139,11 @@ return view.extend({
 									: _('Successfully deleted %d files').format(files.length),
 								2000, 'success'
 							);
+							ui.hideModal();
 						}).catch(e => {
+							ev.target.textContent = _('Confirm Delete');
 							this.showNotification(_('Delete failed: %s').format(e.message || e), 5000, 'error');
-						}).finally(() => ui.hideModal());
+						});
 					})
 				}, _('Confirm Delete')),
 				E('button', { class: 'btn', click: ui.hideModal }, _('Cancel'))
@@ -1160,12 +1187,12 @@ return view.extend({
 						return fs.exec('/bin/ln', args)
 							.then(r => {
 								if (r.code !== 0) throw new Error(r.stderr);
+								ui.hideModal();
 								this.reload();
 								this.showNotification(_('Link "%s" created successfully').format(linkPath), '', 'success');
 							})
 							.catch(e =>
-								this.showNotification(_('Failed to create link: %s').format(e.message || e), 8000, 'error'))
-							.finally(() => ui.hideModal());
+								this.showNotification(_('Failed to create link: %s').format(e.message || e), 8000, 'error'));
 					})
 				}, _('Apply'))
 			])
@@ -1214,22 +1241,22 @@ return view.extend({
 						if (!name.endsWith('.tar.gz')) name += '.tar.gz';
 
 						const out = `/tmp/${name}`;
-						const args = files
-							.filter(({ linkName }) => !linkName)
-							.map(({ path }) => `"${path.replace(/^\//, '').replace(/"/g, '\\"')}"`)
-							.join(' ');
+						const list = (isBatch ? files : [files]).filter(({ linkName }) => !linkName);
+						if (!list.length)
+							return this.showNotification(_('Nothing to download'), 5000, 'error');
+						const args = list.map(({ path }) => path.replace(/^\//, ''));
 
-						return fs.exec('/bin/sh', ['-c', `tar -czf "${out}" -C / -- ${args}`])
+						return fs.exec('/bin/sh', ['-c', 'out="$1"; shift; tar -czf "$out" -C / -- "$@"', 'sh', out, ...args])
 							.then(r => {
 								if (r.code !== 0) throw new Error(r.stderr);
-								this.startDownload(out, name);
-								this.manageFiles('clear');
+								return this.startDownload(out, name);
 							})
-							.catch(e => this.showNotification(_('Download failed: %s').format(e.message), 5000, 'error'))
-							.finally(() => {
-								fs.remove(out).catch(() => {});
+							.then(() => {
+								this.manageFiles('clear');
 								ui.hideModal();
-							});
+							})
+							.catch(e => this.showNotification(_('Download failed: %s').format(e.message || e), 5000, 'error'))
+							.finally(() => fs.remove(out).catch(() => {}));
 					})
 				}, isBatch ? _('Package and Download') : _('Download'))
 			])
@@ -1313,13 +1340,13 @@ return view.extend({
 						if (L.isObject(reply) && reply.failure) throw new Error(reply.message || _('Upload failed'));
 						return sanitizeLF(fullPath).then(() => {
 							this.showNotification(_('File "%s" uploaded to "%s"').format(displayName, reloadPath), 3000, 'success');
+							ui.hideModal();
 							return this.reload(reloadPath);
 						});
 					})
 					.catch(err =>
 						this.showNotification(_('Upload failed: %s').format(err.message || err), 5000, 'error')
-					)
-					.finally(() => ui.hideModal());
+					);
 			})
 		}, _('Upload file'));
 
@@ -1617,10 +1644,13 @@ return view.extend({
 		const config = Object.assign({}, defaults, options);
 
 		return new Promise((resolve, reject) => {
+			let tries = 0;
 			const init = () => {
 				const el = document.getElementById(config.containerId);
-				if (!el || !el.offsetHeight)
+				if (!el || !el.offsetHeight) {
+					if (++tries > 120) return reject(new Error('editor container not visible'));
 					return requestAnimationFrame(init);
+				}
 
 				try {
 					const editor = ace.edit(el);
@@ -1648,21 +1678,19 @@ return view.extend({
 
 					if (config.changeIndicator || config.saveBtn) {
 						editor.session.on('change', () => {
-							const isDirty = editor.getValue() !== config.originalContent;
+							const isDirty = normalizeLF(editor.getValue()) !== config.originalContent;
 
 							if (config.changeIndicator)
 								config.changeIndicator.style.display = isDirty ? 'inline' : 'none';
 
-							if (config.saveBtn)
-								config.saveBtn.style.display = isDirty ? 'block' : 'none';
 						});
 					}
 
-					if (config.editable && config.saveBtn) {
+					if (config.saveBtn) {
 						editor.commands.addCommand({
 							name: 'save',
 							bindKey: { win: 'Ctrl-S', mac: 'Command-S' },
-							exec: () => config.saveBtn.click()
+							exec: () => { if (config.saveBtn.style.display !== 'none') config.saveBtn.click(); }
 						});
 					};
 
@@ -1739,46 +1767,6 @@ return view.extend({
 			default:
 				return action === 'get' ? [] : 0;
 		}
-	},
-
-	getOrCreateEditor: function (containerId, config) {
-		this._editorPool = this._editorPool || new Map();
-
-		for (const [id, editor] of this._editorPool) {
-			if (!document.getElementById(id)) {
-				this._editorPool.delete(id);
-
-				const newContainer = document.getElementById(containerId);
-				if (newContainer) {
-					editor.setValue('', -1);
-					editor.setReadOnly(false);
-
-					newContainer.innerHTML = '';
-					newContainer.appendChild(editor.container);
-					editor.resize();
-
-					if (config.mode) editor.session.setMode('ace/mode/' + config.mode);
-					if (config.content) editor.setValue(config.content, -1);
-					if (config.editable !== undefined) editor.setReadOnly(!config.editable);
-
-					this._editorPool.set(containerId, editor);
-					return Promise.resolve(editor);
-				}
-			}
-		}
-
-		return this.initAceEditor(config).then(editor => {
-			this._editorPool.set(containerId, editor);
-
-			if (this._editorPool.size > 3) {
-				const firstKey = this._editorPool.keys().next().value;
-				const oldEditor = this._editorPool.get(firstKey);
-				if (oldEditor.destroy) oldEditor.destroy();
-				this._editorPool.delete(firstKey);
-			}
-
-			return editor;
-		});
 	},
 
 	copyText: function (text) {

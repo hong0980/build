@@ -1216,3 +1216,18 @@ msgstr "同步中"
 
 msgid "Deploying"
 msgstr "部署中"
+
+msgid "Temp IP"
+msgstr "临时 IP"
+
+msgid "Suggested IP"
+msgstr "建议 IP"
+
+msgid "Deploy All (%d)"
+msgstr "批量部署 (%d)"
+
+msgid "Sync failed"
+msgstr "同步失败"
+
+msgid "Deploy failed"
+msgstr "部署失败"
