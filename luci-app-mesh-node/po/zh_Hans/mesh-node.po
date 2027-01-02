@@ -1172,8 +1172,8 @@ msgstr "部署成功"
 msgid "Deployed"
 msgstr "已部署"
 
-msgid "Sync Mode"
-msgstr "同步模式"
+msgid "Sync"
+msgstr "同步"
 
 msgid "Sync successful"
 msgstr "同步成功"
@@ -1199,11 +1199,20 @@ msgstr "新路由器逐台添加。已部署的路由器可单个或批量同步
 msgid "Add/Sync Router"
 msgstr "添加/同步路由器"
 
-msgid "Deploying..."
-msgstr "部署中..."
+msgid "Node"
+msgstr "节点"
 
-msgid "Syncing..."
-msgstr "同步中..."
+msgid "Status"
+msgstr "状态"
 
-msgid "Failed"
-msgstr "失败"
+msgid "Actions"
+msgstr "操作"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Syncing"
+msgstr "同步中"
+
+msgid "Deploying"
+msgstr "部署中"

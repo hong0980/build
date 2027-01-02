@@ -1,6 +1,6 @@
 #!/bin/sh
 # mesh-deploy: controller-side discovery and push
-
+. /usr/share/libubox/jshn.sh
 STATE_DIR="/tmp/ap_temp_lan"
 
 log() { printf '%s\n' "$*" | tee -a /tmp/mesh_deploy.log; }
@@ -51,6 +51,7 @@ cmd_list() {
 	[ -n "$subnet" ] || die "no lan ip" || return 1
 
 	tmp="/tmp/mesh_deploy_list.$$"
+	sep='|'
 	probe() {
 		: > "$tmp"
 		{
@@ -64,7 +65,29 @@ cmd_list() {
 				(
 					timeout 1 nc "$ip" 22 </dev/null 2>/dev/null | grep -q dropbear || exit 0
 					suggest="$(ssh_sub "$ip" "cat $STATE_DIR/suggested.json 2>/dev/null || cat /tmp/run/current.json")"
-					[ -n "$suggest" ] && printf '%s\t%s\n' "$ip" "$suggest" >> "$tmp"
+					HOST= SUGGEST_IP= GW= MASK= SOURCE=
+					case "$suggest" in
+						'{'*)
+							json_load "$suggest" 2>/dev/null
+							json_get_vars HOST SUGGEST_IP GW MASK SOURCE
+							;;
+						*) exit 0 ;;
+					esac
+					case "$SOURCE" in lan|wan|current) ;; *) exit 0 ;; esac
+					[ -n "$SUGGEST_IP" ] || exit 0
+					[ -n "$HOST" ] || HOST="$SUGGEST_IP"
+					case "$SOURCE" in
+						current) rank=2 ;;
+						wan) rank=0 ;;
+						*) rank=1 ;;
+					esac
+					mac="$(neigh_mac "$ip")"
+					host="$(printf '%s' "$HOST" | tr '\t\r\n|' '    ')"
+					gw="$(printf '%s' "$GW" | tr '\t\r\n|' '    ')"
+					mask="$(printf '%s' "$MASK" | tr '\t\r\n|' '    ')"
+					source="$(printf '%s' "$SOURCE" | tr '\t\r\n|' '    ')"
+					printf '%s|%s|%s|%s|%s|%s|%s|%s\n' \
+						"$rank" "$host" "$mac" "$ip" "$SUGGEST_IP" "$gw" "$mask" "$source" >> "$tmp"
 				) &
 			done
 			wait
@@ -76,30 +99,39 @@ cmd_list() {
 		i=2
 		while [ "$i" -lt 255 ]; do
 			arping -c 1 -w 1 -I br-lan "${subnet}.$i" >/dev/null 2>&1 &
-			# ping -c 1 -W 1 "${subnet}.$((i + j))" >/dev/null 2>&1 &
 			i=$((i + 1))
 		done
 		wait
 		probe
 	fi
 
-	{
-		grep '"SOURCE":"wan"' "$tmp"
-		grep -v '"SOURCE":"wan"' "$tmp"
-	} | awk -F'\t' '{
-		s = $2
-		sub(/.*"SUGGEST_IP":"/, "", s); sub(/".*/, "", s)
-		print ($1 == s ? 1 : 0) "\t" $0
-	}' | sort -n | cut -f2- | while IFS="$(printf '\t')" read -r ip suggest; do
-		host="$(json_get "$suggest" HOST)"
-		[ -n "$host" ] || host="$(json_get "$suggest" SUGGEST_IP)"
-		[ -n "$host" ] || host="$ip"
-		case " $seen " in *" $host "*) continue ;; esac
-		seen="$seen $host"
-		printf '%s\t%s\n' "$ip" "$suggest"
-	done
-	[ -s "$tmp" ] || echo "no child node found on $subnet.0/24" >&2
-	rm -f "$tmp"
+	sort -t "$sep" -k1,1n "$tmp" | awk -F'[|]' '!seen[$2]++' > "$tmp.sorted"
+
+	json_init
+	json_add_int version 1
+	json_add_array nodes
+	while IFS="$sep" read -r rank host mac temp_ip suggest_ip gw mask source; do
+		[ -n "$temp_ip" ] || continue
+		json_add_object
+		json_add_string HOST "$host"
+		json_add_string MAC "$mac"
+		json_add_string TEMP_IP "$temp_ip"
+		json_add_string SUGGEST_IP "$suggest_ip"
+		json_add_string GW "$gw"
+		json_add_string MASK "$mask"
+		json_add_string SOURCE "$source"
+		if [ "$source" = "current" ]; then
+			json_add_boolean DEPLOYED 1
+		else
+			json_add_boolean DEPLOYED 0
+		fi
+		json_close_object
+	done < "$tmp.sorted"
+	json_close_array
+	json_dump
+
+	[ -s "$tmp.sorted" ] || echo "no child node found on $subnet.0/24" >&2
+	rm -f "$tmp" "$tmp.sorted"
 }
 
 push_config_section() {
@@ -148,6 +180,7 @@ cmd_deploy() {
 	for opt in $(uci -q show mesh_node.main | sed -n 's/^mesh_node\.main\.\([^.=]*\)=.*/\1/p' | sort -u); do
 		case "$opt" in
 			role|lan_ip|sub_pass|init|old_*|announce_count) continue ;;
+			wan_proto|pppoe_user|pppoe_pass|combo_mode) continue ;;
 		esac
 		val="$(uci -q get "mesh_node.main.$opt")"
 		[ -n "$val" ] || continue
@@ -159,7 +192,10 @@ cmd_deploy() {
 		cmds="${cmds}uci set mesh_node.main.$opt='$val'; "
 	done
 
-	cmds="${cmds}uci set mesh_node.main.lan_ip='$lan_ip'; uci set mesh_node.main.role='node'; uci -q delete mesh_node.main.init; "
+	cmds="${cmds}uci set mesh_node.main.lan_ip='$lan_ip'; uci set mesh_node.main.role='node'; "
+	cmds="${cmds}uci set mesh_node.main.wan_proto='bridge'; "
+	cmds="${cmds}uci -q del mesh_node.main.pppoe_user; uci -q del mesh_node.main.pppoe_pass; uci -q del mesh_node.main.combo_mode; "
+	cmds="${cmds}uci -q delete mesh_node.main.init; "
 	for s in $(uci -q get mesh_node.main.init); do
 		cmds="${cmds}uci add_list mesh_node.main.init='$s'; "
 	done
@@ -200,9 +236,23 @@ cmd_deploy() {
 }
 
 cmd_batch() {
-	cmd_list | while IFS="$(printf '\t')" read -r ip suggest; do
+	list="$(cmd_list)" || return 1
+	json_load "$list"
+	json_select nodes
+	json_get_keys keys
+	pairs=
+	for k in $keys; do
+		json_select "$k"
+		TEMP_IP= SUGGEST_IP= SOURCE=
+		json_get_vars TEMP_IP SUGGEST_IP SOURCE
+		json_select ".."
+		[ "$SOURCE" = "current" ] && pairs="$pairs $TEMP_IP,$SUGGEST_IP"
+	done
+	json_select ".."
+	for pair in $pairs; do
+		ip="${pair%%,*}"
 		log "batch: push to $ip"
-		cmd_deploy "$ip"
+		cmd_deploy "$ip" "${pair#*,}"
 	done
 }
 
